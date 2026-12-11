@@ -1,3 +1,4 @@
+adpyke.codesnap
 anthropic.claude-code
 asvetliakov.vscode-neovim
 catppuccin.catppuccin-vsc

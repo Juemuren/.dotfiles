@@ -1,4 +1,5 @@
 astral-sh.ty
+banacorn.agda-mode
 charliermarsh.ruff
 julialang.language-julia
 leanprover.lean4

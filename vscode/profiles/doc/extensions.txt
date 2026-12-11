@@ -1,8 +1,8 @@
-adpyke.codesnap
 alensiljak.abcjs-vscode
 antfu.slidev
 astro-build.astro-vscode
 bierner.emojisense
+bierner.markdown-footnotes
 bpruitt-goddard.mermaid-markdown-syntax-highlighting
 budparr.language-hugo-vscode
 curlybrackets.markdown-word-count
@@ -12,6 +12,7 @@ esbenp.prettier-vscode
 foam.foam-vscode
 gera2ld.markmap-vscode
 james-yu.latex-workshop
+jock.svg
 marp-team.marp-vscode
 myriad-dreamin.tinymist
 nefrob.vscode-just-syntax
@@ -20,5 +21,6 @@ shd101wyy.markdown-preview-enhanced
 streetsidesoftware.code-spell-checker
 takumii.markdowntable
 tekumara.typos-vscode
+terrastruct.d2
 unifiedjs.vscode-mdx
 yzhang.markdown-all-in-one
