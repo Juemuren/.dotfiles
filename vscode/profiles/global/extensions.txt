@@ -6,6 +6,7 @@ editorconfig.editorconfig
 fanaticpythoner.better-todo-tree
 github.vscode-github-actions
 github.vscode-pull-request-github
+intellsmi.comment-translate
 mhutchie.git-graph
 ms-ceintl.vscode-language-pack-zh-hans
 ms-vscode-remote.remote-wsl

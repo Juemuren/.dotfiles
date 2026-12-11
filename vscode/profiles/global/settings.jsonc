@@ -53,9 +53,11 @@
     "github.copilot.enable",
     "git.addAICoAuthor",
     "git.untrackedChanges",
+    "commentTranslate.targetLanguage",
+    "commentTranslate.source",
     "json.schemaDownload.trustedDomains"
   ],
-  /********** 自动同步 **********/
+  /********** 自动同步/插件无关 **********/
   // 通知
   "update.showReleaseNotes": false,
   // 更新
@@ -238,6 +240,9 @@
   },
   // 聊天
   "chat.disableAIFeatures": true,
+  /********** 自动同步/插件相关 **********/
+  // julia
+  "julia.symbolCacheDownload": true,
   /********** 手动同步/插件相关 **********/
   // neovim
   "extensions.experimental.affinity": {
@@ -287,10 +292,11 @@
   // git
   "git.addAICoAuthor": "off",
   "git.untrackedChanges": "separate",
+  // translate
+  "commentTranslate.targetLanguage": "zh-CN",
+  "commentTranslate.source": "Bing",
   // json
   "json.schemaDownload.trustedDomains": {
     "*": true
-  },
-  // julia
-  "julia.symbolCacheDownload": true
+  }
 }

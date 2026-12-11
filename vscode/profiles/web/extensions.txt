@@ -6,7 +6,6 @@ davidanson.vscode-markdownlint
 dbaeumer.vscode-eslint
 denoland.vscode-deno
 esbenp.prettier-vscode
-funkyremi.vscode-google-translate
 humao.rest-client
 jock.svg
 lokalise.i18n-ally
