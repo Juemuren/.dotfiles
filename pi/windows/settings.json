@@ -1,7 +1,8 @@
 {
-  "lastChangelogVersion": "1.6.0",
+  "lastChangelogVersion": "1.9.0",
   "theme": "catppuccin-mocha",
-  "defaultProvider": "openai-codex",
+  "defaultProvider": "deepseek",
+  "defaultModel": "deepseek-v4-flash",
   "shellPath": "{{ vars.scoop_root }}/apps/git/current/bin/bash.exe",
-  "defaultModel": "gpt-5.5"
+  "radiusIntroShown": true
 }
