@@ -20,6 +20,7 @@
 * [fastfetch](fastfetch)
 * [git](git)
 * [glow](glow)
+* [imagemagick](imagemagick)
 * [mise](mise)
 * [msvc](msvc)
 * [msys](msys)
