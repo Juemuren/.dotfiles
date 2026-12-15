@@ -6,6 +6,7 @@ import itertools
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -33,15 +34,11 @@ def geometry(value: str) -> str:
     return value
 
 
-class RangeDefault(list[int]):
-    def __str__(self) -> str:
-        return ":".join(map(str, self))
-
-
 @dataclass(init=False, slots=True)
 class Args:
     input: Path
     output_dir: Path
+    force: bool
     contrast: list[int]
     saturation: list[int]
     line_strength: list[int]
@@ -62,119 +59,135 @@ def parse_args() -> Args:
     parser.add_argument(
         "input",
         type=Path,
-        help="Source image to tune",
+        help="Source image",
     )
     parser.add_argument(
         "output_dir",
         type=Path,
-        help="Directory to write candidates into (must not exist)",
+        help="Directory for logo variants and candidates (created if missing)",
     )
     parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite conflicting logo variants and candidates",
+    )
+    variants = parser.add_argument_group(
+        "Variant settings",
+        "Use a nonnegative integer or START:END:STEP for each RANGE. The step must be positive.",
+    )
+    variants.add_argument(
         "--contrast",
         type=expand_range,
-        default=RangeDefault([4]),
+        default="4",
         metavar="RANGE",
-        help="Sigmoidal contrast amount; 0 disables",
+        help="Sigmoidal contrast strength (0 disables contrast adjustment)",
     )
-    parser.add_argument(
+    variants.add_argument(
         "--saturation",
         type=expand_range,
-        default=RangeDefault([125]),
+        default="125",
         metavar="RANGE",
-        help="Saturation percentage; 100 keeps the original",
+        help="Saturation in percent (0 for grayscale, 100 for unchanged)",
     )
-    parser.add_argument(
+    variants.add_argument(
         "--line-strength",
         type=expand_range,
-        default=RangeDefault([25]),
+        default="25",
         metavar="RANGE",
-        help="How much detected edges darken the image (0-100); 0 disables",
+        help="Edge darkening in percent (0-100, 0 skips edge detection)",
     )
-    parser.add_argument(
+    variants.add_argument(
         "--line-width",
         type=expand_range,
-        default=RangeDefault([1]),
+        default="1",
         metavar="RANGE",
-        help="Dilation radius in px for detected edges; 0 leaves them thin",
+        help="Edge dilation radius in pixels at detection scale (0 skips dilation)",
     )
-    parser.add_argument(
+    shared = parser.add_argument_group(
+        "Shared settings",
+        "Each option takes a single value that applies to all variants.",
+    )
+    shared.add_argument(
         "--crop",
         type=geometry,
         metavar="GEOMETRY",
-        help="ImageMagick crop, e.g. 1350x1350+260+180",
+        help="Crop before processing, e.g. 1350x1350+260+180",
     )
-    parser.add_argument(
+    shared.add_argument(
         "--midpoint",
         type=percent,
         default=72,
         metavar="PCT",
-        help="Midpoint of the sigmoidal contrast curve",
+        help="Contrast midpoint in percent (0-100)",
     )
-    parser.add_argument(
+    shared.add_argument(
         "--edge-scale",
         type=percent,
         default=30,
         metavar="PCT",
-        help="Scale used for edge detection before scaling back to the original",
+        help="Image size for edge detection in percent (positive, 100 uses full size)",
     )
-    parser.add_argument(
+    shared.add_argument(
         "--canny-low",
         type=percent,
         default=10,
         metavar="PCT",
-        help="Canny lower threshold",
+        help="Lower Canny threshold in percent (0-100, below --canny-high)",
     )
-    parser.add_argument(
+    shared.add_argument(
         "--canny-high",
         type=percent,
         default=30,
         metavar="PCT",
-        help="Canny upper threshold",
+        help="Upper Canny threshold in percent (0-100, above --canny-low)",
     )
-    parser.add_argument(
+    shared.add_argument(
         "--preview",
         choices=("braille", "block", "both", "none"),
         default="block",
-        help="Also render each candidate with Chafa",
+        help="Preview each logo variant with Chafa (none skips previews)",
     )
     args = parser.parse_args(namespace=Args())
 
     if any(strength > 100 for strength in args.line_strength):
-        parser.error("Line strength must be 0-100")
-    if (
-        args.midpoint > 100
-        or args.edge_scale == 0
-        or args.canny_low > 100
-        or args.canny_high > 100
-        or args.canny_low >= args.canny_high
-    ):
-        parser.error("Invalid midpoint, edge scale, or Canny thresholds")
+        parser.error("--line-strength must be between 0 and 100")
+    if args.midpoint > 100:
+        parser.error("--midpoint must be between 0 and 100")
+    if args.edge_scale == 0:
+        parser.error("--edge-scale must be positive")
+    if not args.canny_low < args.canny_high <= 100:
+        parser.error("expected 0 <= --canny-low < --canny-high <= 100")
     return args
 
 
+def image_dimensions(source: list[str]) -> str:
+    return subprocess.run(
+        ["magick", *source, "-format", "%wx%h", "info:"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
 def create_candidate(
-    source: Path,
-    output: Path,
-    crop_args: list[str],
+    args: Args,
+    source: list[str],
     image_size: str,
+    output: Path,
     contrast: int,
     saturation: int,
     line_strength: int,
     line_width: int,
-    midpoint: int,
-    edge_scale: int,
-    canny_low: int,
-    canny_high: int,
 ) -> None:
-    command = ["magick", str(source), *crop_args]
+    command = ["magick", *source]
     if line_strength:
         edge_args = [
             "-resize",
-            f"{edge_scale}%",
+            f"{args.edge_scale}%",
             "-colorspace",
             "Gray",
             "-canny",
-            f"0x1+{canny_low}%+{canny_high}%",
+            f"0x1+{args.canny_low}%+{args.canny_high}%",
         ]
         if line_width:
             edge_args += ["-morphology", "Dilate", f"Disk:{line_width}"]
@@ -192,52 +205,54 @@ def create_candidate(
             "-composite",
         ]
     if contrast:
-        command += ["-sigmoidal-contrast", f"{contrast}x{midpoint}%"]
+        command += ["-sigmoidal-contrast", f"{contrast}x{args.midpoint}%"]
     if saturation != 100:
         command += ["-modulate", f"100,{saturation},100"]
     subprocess.run([*command, str(output)], check=True)
 
 
-def main() -> None:
-    args = parse_args()
-    crop_args = ["-crop", args.crop, "+repage"] if args.crop else []
-    image_size = subprocess.run(
-        ["magick", str(args.input), *crop_args, "-format", "%wx%h", "info:"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-
-    args.output_dir.mkdir(parents=True, exist_ok=False)
+def preview_candidate(output: Path, preview: str) -> None:
     converter = Path(__file__).with_name("convert-logo.py")
-    with (args.output_dir / "candidates.tsv").open(
-        "w", encoding="utf-8", newline=""
+    for mode in ("braille", "block"):
+        if preview in (mode, "both"):
+            subprocess.run(
+                [sys.executable, str(converter), mode, str(output), "-"],
+                check=True,
+            )
+
+
+def candidate_outputs(args: Args) -> Iterator[tuple[Path, tuple[int, int, int, int]]]:
+    combinations = itertools.product(
+        args.contrast, args.saturation, args.line_strength, args.line_width
+    )
+    for index, settings in enumerate(combinations, 1):
+        yield args.output_dir / f"candidate-{index:04d}.png", settings
+
+
+def check_output(path: Path, force: bool) -> None:
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        sys.exit(f"Expected a regular output file: {path}")
+    if not force and path.exists():
+        sys.exit(f"Output already exists: {path}. Use --force to overwrite it.")
+
+
+def generate_candidates(args: Args, source: list[str], image_size: str) -> None:
+    manifest_path = args.output_dir / "candidates.tsv"
+    check_output(manifest_path, args.force)
+    for output, _ in candidate_outputs(args):
+        check_output(output, args.force)
+
+    with manifest_path.open(
+        "w" if args.force else "x", encoding="utf-8", newline=""
     ) as manifest:
         manifest.write("file\tcontrast\tsaturation\tline_strength\tline_width\n")
-        combinations = itertools.product(
-            args.contrast, args.saturation, args.line_strength, args.line_width
-        )
-        for index, (contrast, saturation, strength, width) in enumerate(
-            combinations, 1
-        ):
-            filename = f"candidate-{index:04d}.png"
-            output = args.output_dir / filename
+        for output, settings in candidate_outputs(args):
+            contrast, saturation, strength, width = settings
             create_candidate(
-                args.input,
-                output,
-                crop_args,
-                image_size,
-                contrast,
-                saturation,
-                strength,
-                width,
-                args.midpoint,
-                args.edge_scale,
-                args.canny_low,
-                args.canny_high,
+                args, source, image_size, output, contrast, saturation, strength, width
             )
             manifest.write(
-                f"{filename}\t{contrast}\t{saturation}\t{strength}\t{width}\n"
+                f"{output.name}\t{contrast}\t{saturation}\t{strength}\t{width}\n"
             )
             manifest.flush()
             print(
@@ -245,12 +260,17 @@ def main() -> None:
                 f"line={strength} width={width}",
                 flush=True,
             )
-            for mode in ("braille", "block"):
-                if args.preview in (mode, "both"):
-                    subprocess.run(
-                        [sys.executable, str(converter), mode, str(output), "-"],
-                        check=True,
-                    )
+            preview_candidate(output, args.preview)
+
+
+def main() -> None:
+    args = parse_args()
+    source = [str(args.input)]
+    if args.crop:
+        source += ["-crop", args.crop, "+repage"]
+    image_size = image_dimensions(source)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    generate_candidates(args, source, image_size)
 
 
 if __name__ == "__main__":
