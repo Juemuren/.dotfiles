@@ -45,7 +45,7 @@ bootstrap: windows::bootstrap
 bootstrap: unix::bootstrap
 
 preview:
-    mise dot diff | awk '!/^dotfile differs: / && !/^  content differs: /' | delta
+    mise dot diff | awk -f diff.awk | delta
 
 deploy:
     mise dot apply --force --yes
