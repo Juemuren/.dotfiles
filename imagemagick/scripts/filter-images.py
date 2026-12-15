@@ -24,7 +24,7 @@ def parse_args() -> Args:
     parser.add_argument(
         "resolution",
         metavar="WIDTHxHEIGHT",
-        help="Resolution to keep, e.g. 720x1280",
+        help="Resolution to keep (e.g. 1280x720)",
     )
     parser.add_argument(
         "directory",
