@@ -65,6 +65,11 @@ root = "glow"
 target = "~/.config/mise/conf.d/glow"
 mode = "symlink"
 
+[dotfile_groups.imagemagick]
+root = "imagemagick"
+target = "~/.config/mise/conf.d/imagemagick"
+mode = "symlink"
+
 [dotfile_groups.mise]
 root = "mise"
 target = "~/.config/mise/conf.d/mise"

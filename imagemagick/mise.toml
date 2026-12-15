@@ -1,0 +1,6 @@
+[dotfiles.imagemagick-scripts]
+source = "scripts/*"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*" },
+]
