@@ -4,7 +4,7 @@
 	excludesFile = ~/.config/git/ignore
 	longpaths = true
 	autocrlf = false
-	safecrlf = true
+	safecrlf = false
 [user]
 	name = {{ vars.git_name }}
 	email = {{ vars.git_email }}
