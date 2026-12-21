@@ -1,0 +1,2 @@
+[dotfiles]
+"~/.config/scoop/config.json/shared" = { source = "config.json", template = "tera", merge = true }
