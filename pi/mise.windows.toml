@@ -1,2 +1,2 @@
 [dotfiles]
-"~/.pi/agent/settings.json" = { source = "windows/settings.json", mode = "template" }
+"~/.pi/agent/settings.json/shared" = { source = "windows/settings.json", template = "tera", merge = true }

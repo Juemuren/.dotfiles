@@ -1,8 +1,6 @@
 {
-  "lastChangelogVersion": "1.10.0",
   "theme": "catppuccin-mocha",
   "defaultProvider": "deepseek",
   "defaultModel": "deepseek-v4-flash",
-  "shellPath": "{{ vars.scoop_root }}/apps/git/current/bin/bash.exe",
-  "radiusIntroShown": true
+  "shellPath": "{{ vars.scoop_root }}/apps/git/current/bin/bash.exe"
 }
