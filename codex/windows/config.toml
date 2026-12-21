@@ -54,3 +54,21 @@ open_external_editor = "alt-e"
 
 [notice]
 hide_rate_limit_model_nudge = true
+
+[desktop]
+sansFontSize = 16
+codeFontSize = 12
+appearanceDarkCodeThemeId = "catppuccin"
+
+[desktop.appearanceDarkChromeTheme]
+accent = "#cba6f7"
+accentSource = "custom"
+contrast = 60
+ink = "#cdd6f4"
+opaqueWindows = false
+surface = "#1e1e2e"
+
+[desktop.appearanceDarkChromeTheme.semanticColors]
+diffAdded = "#a6e3a1"
+diffRemoved = "#f38ba8"
+skill = "#ad7bf9"
