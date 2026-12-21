@@ -33,6 +33,14 @@ bin_path = "bin"
 postinstall = '''
 pwsh -NoProfile -File "{{ config_root }}/.config/mise/conf.d/mise/windows/install/rocq.ps1"
 '''
+[tools."http:sbcl"]
+version = "latest"
+version_list_url = "https://www.sbcl.org/platform-table.html"
+version_regex = 'sbcl-([\d.]+)-x86-64-windows-binary\.msi'
+url = "https://downloads.sourceforge.net/project/sbcl/sbcl/{{ version }}/sbcl-{{ version }}-x86-64-windows-binary.msi"
+# PFiles/Steel Bank Common Lisp/
+strip_components = 2
+bin_path = "."
 [tools.python]
 version = "latest"
 postinstall = '''
