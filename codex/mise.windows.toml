@@ -1,3 +1,3 @@
 [dotfiles]
-"~/.codex/config.toml" = { source = "windows/config.toml", mode = "template" }
+"~/.codex/config.toml/shared" = { source = "windows/config.toml", template = "tera", merge = true }
 "~/.codex/AGENTS.md" = { source = "windows/AGENTS.md", mode = "symlink" }
