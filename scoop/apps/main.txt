@@ -11,6 +11,7 @@ charm-gum
 chezmoi
 claude-code
 codex
+coredns
 d2
 dark
 delta
@@ -56,12 +57,15 @@ miller
 mingw
 miniserve
 navi
+ollama
+opencode
 openssh
 openssl
 pandoc
 pdf2svg
 pdfcpu
 pi-coding-agent
+podman
 poppler
 qpdf
 radare2
@@ -69,6 +73,7 @@ rcedit
 resvg
 rga
 ripgrep
+scc
 sd
 sed
 sq
