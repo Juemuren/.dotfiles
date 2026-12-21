@@ -1,6 +1,6 @@
 [dotfiles.imagemagick-scripts]
-source = "scripts/*"
+source = "scripts/*.py"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.py" },
 ]
