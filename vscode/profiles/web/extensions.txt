@@ -1,6 +1,7 @@
 antfu.iconify
 astro-build.astro-vscode
 biomejs.biome
+bpruitt-goddard.mermaid-markdown-syntax-highlighting
 bradlc.vscode-tailwindcss
 davidanson.vscode-markdownlint
 dbaeumer.vscode-eslint
@@ -9,8 +10,10 @@ esbenp.prettier-vscode
 humao.rest-client
 jock.svg
 lokalise.i18n-ally
+ms-playwright.playwright
 ms-vscode.extension-test-runner
 rust-lang.rust-analyzer
+rvben.rumdl
 tauri-apps.tauri-vscode
 vitest.explorer
 vue.volar

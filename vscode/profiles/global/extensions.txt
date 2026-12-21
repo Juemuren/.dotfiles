@@ -12,6 +12,7 @@ ms-ceintl.vscode-language-pack-zh-hans
 ms-vscode-remote.remote-wsl
 oderwat.indent-rainbow
 openai.chatgpt
+phoihos.git-commit-message-editor
 pkief.material-icon-theme
 pkief.material-product-icons
 redhat.vscode-yaml
