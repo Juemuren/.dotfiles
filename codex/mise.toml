@@ -13,8 +13,8 @@ variants = [
 ]
 
 [dotfiles.codex-scripts]
-source = "scripts"
-mode = "symlink-each"
+source = "scripts/*"
+mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin" },
+  { default = true, target = "~/.local/bin/*" },
 ]
