@@ -27,7 +27,7 @@
   "mermaidChart.preCommitSync.enabled": false,
   // latex
   "latex-workshop.latex.autoBuild.run": "never",
-  "latex-workshop.formatting.latex": "latexindent",
+  "latex-workshop.formatting.latex": "tex-fmt",
   "latex-workshop.bibtex-format.tab": "4 spaces",
   // abc
   "abcjs-vscode.audio.enabled": false,
