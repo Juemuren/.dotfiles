@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 
+"""Count Codex sessions per day from ~/.codex/sessions rollouts."""
+
 import argparse
 import csv
 import io
 import json
-import os
-import re
 import sys
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
-ROLLOUT_NAME_RE = re.compile(r"^rollout-(\d{4}-\d{2}-\d{2})T\d{2}-\d{2}-\d{2}-")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-
-def parse_date(value: str) -> date:
-    try:
-        return date.fromisoformat(value)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(f"invalid date: {value}") from error
+from codex.scripts.lib.codex_sessions import (
+    collect_rollout_files,
+    format_table,
+    parse_date,
+    rollout_date,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -68,53 +68,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="output format",
     )
     return parser
-
-
-def default_codex_home() -> Path:
-    return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-
-
-def collect_files(raw_paths: list[str]) -> list[Path]:
-    if not raw_paths:
-        raw_paths = [str(default_codex_home() / "sessions")]
-
-    files: list[Path] = []
-    for raw_path in raw_paths:
-        path = Path(raw_path).expanduser()
-        if not path.exists():
-            raise ValueError(f"path does not exist: {raw_path}")
-        if path.is_file():
-            files.append(path)
-        else:
-            files.extend(sorted(path.rglob("*")))
-    return [path for path in files if path.is_file() and is_rollout_file(path)]
-
-
-def is_rollout_file(path: Path) -> bool:
-    return path.name.endswith((".jsonl", ".zst"))
-
-
-def rollout_date(path: Path) -> date | None:
-    match = ROLLOUT_NAME_RE.match(path.name)
-    if match:
-        return date.fromisoformat(match.group(1))
-
-    parts = path.parts
-    for index in range(len(parts) - 3):
-        year, month, day = parts[index : index + 3]
-        if (
-            len(year) == 4
-            and year.isdigit()
-            and len(month) == 2
-            and month.isdigit()
-            and len(day) == 2
-            and day.isdigit()
-        ):
-            try:
-                return date(int(year), int(month), int(day))
-            except ValueError:
-                continue
-    return None
 
 
 def count_sessions(
@@ -170,18 +123,11 @@ def render_table(
     rows: list[tuple[date, int]],
     no_total: bool,
 ) -> str:
-    values: list[tuple[str, int]] = [(day.isoformat(), count) for day, count in rows]
-    if not no_total and values:
-        values.append(("TOTAL", sum(count for _, count in rows)))
-
-    date_width = max(len("Date"), *(len(label) for label, _ in values))
-    count_width = max(len("Sessions"), *(len(str(count)) for _, count in values))
-    lines = [f"{'Date':<{date_width}}  {'Sessions':>{count_width}}"]
-    lines.append(f"{'-' * date_width}  {'-' * count_width}")
-    lines.extend(
-        f"{label:<{date_width}}  {count:>{count_width}}" for label, count in values
-    )
-    return "\n".join(lines) + "\n"
+    values = [[day.isoformat(), str(count)] for day, count in rows]
+    footer = None
+    if not no_total and rows:
+        footer = ["TOTAL", str(sum(count for _, count in rows))]
+    return format_table(["Date", "Sessions"], values, 1, footer)
 
 
 def render_json(rows: list[tuple[date, int]]) -> str:
@@ -223,7 +169,7 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--from must not be later than --to")
 
     try:
-        files = collect_files(args.paths)
+        files = collect_rollout_files(args.paths)
     except ValueError as error:
         parser.error(str(error))
 

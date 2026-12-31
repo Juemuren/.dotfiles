@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+"""Remove Codex state DB rows whose rollout files are missing."""
+
 import argparse
 import json
 import os

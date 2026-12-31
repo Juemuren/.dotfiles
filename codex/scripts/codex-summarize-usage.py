@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+"""Aggregate Codex token usage from ~/.codex/sessions rollouts."""
+
 import argparse
 import csv
 import fnmatch
