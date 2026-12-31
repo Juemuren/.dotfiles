@@ -4,8 +4,6 @@
 
 如果你只需要参考配置，那么到 [工具列表](#工具列表) 中找到你需要的工具，然后进入目录浏览文件即可。
 
-仓库的设计与脚本规范见 [.docs/ARCHITECTURE.md](.docs/ARCHITECTURE.md)，初始化流程见 [.docs/BOOTSTRAP.md](.docs/BOOTSTRAP.md)，待办事项见 [.docs/TODO.md](.docs/TODO.md)。
-
 ## 工具列表
 
 目前包含这些工具的配置
@@ -349,4 +347,9 @@ just undeploy
 
 ## 开发文档
 
-参考 [ARCHITECTURE.md](.docs/ARCHITECTURE.md)
+- 仓库架构：[ARCHITECTURE.md](.docs/ARCHITECTURE.md)
+- 自动化脚本规范：[AUTOMATION.md](.docs/AUTOMATION.md)
+- 日用脚本规范：[DAILY-SCRIPTS.md](.docs/DAILY-SCRIPTS.md)
+- 映射配置规范：[PATH-MAPPINGS.md](.docs/PATH-MAPPINGS.md)
+- 初始化流程：[BOOTSTRAP.md](.docs/BOOTSTRAP.md)
+- 待办事项：[TODO.md](.docs/TODO.md)
