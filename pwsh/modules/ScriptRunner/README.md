@@ -55,7 +55,7 @@ runs ./tools/example.py --help
 Set-ScriptRunner
 ```
 
-默认使用 **Alt+s** 打开脚本列表，输入名称筛选，按下回车选择。可用 `-PSReadLineChordScriptPicker` 指定其他按键，例如
+默认使用 **Alt+s** 打开脚本列表，输入名称筛选，按下回车选择。可用 `-PSReadLineChordScriptPicker` 指定其它按键，例如
 
 ```powershell
 Set-ScriptRunner -PSReadLineChordScriptPicker 'Ctrl+g'
@@ -83,6 +83,6 @@ Set-ScriptRunner -PSReadLineChordScriptPicker 'Ctrl+g'
 - 解释器部分，只取文件名，即路径中最后一个 `/` 后值，忽略前面的所有目录。因此解释器不支持使用绝对路径。
 - 参数部分，会完整传递给解释器。但参数不会自动拆分，也不解析其中的引号和转义。
 
-没有 shebang 的 `.ps1` 使用 `pwsh -NoProfile -File` 执行；其他无 shebang 文件报错。
+没有 shebang 的 `.ps1` 使用 `pwsh -NoProfile -File` 执行；其它无 shebang 文件报错。
 
 可以运行 `Get-ScriptInterpreter example.py` 查看解析结果。

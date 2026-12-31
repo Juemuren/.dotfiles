@@ -75,7 +75,7 @@ Pwsh 包含以下 Module
 
 本仓库使用 [just](https://just.systems/) + [mise](https://mise.jdx.dev/bootstrap.html) 以及 Bash / PowerShell 脚本实现机器初始化。
 
-> 各阶段的划分、目标与约束见初始化设计文档 [BOOTSTRAP.md](.docs/BOOTSTRAP.md)。
+> 各阶段的划分、目标与约束见机器初始化设计文档 [BOOTSTRAP.md](.docs/BOOTSTRAP.md)。
 
 参考下面的方法完成机器的初始化。
 
@@ -349,9 +349,4 @@ just undeploy
 
 ## 开发文档
 
-- 仓库架构：[ARCHITECTURE.md](.docs/ARCHITECTURE.md)
-- 自动化脚本规范：[AUTOMATION.md](.docs/AUTOMATION.md)
-- 日用脚本规范：[DAILY-SCRIPTS.md](.docs/DAILY-SCRIPTS.md)
-- 映射配置规范：[PATH-MAPPINGS.md](.docs/PATH-MAPPINGS.md)
-- 初始化流程：[BOOTSTRAP.md](.docs/BOOTSTRAP.md)
-- 待办事项：[TODO.md](.docs/TODO.md)
+参考 [文档索引](.docs/README.md)
