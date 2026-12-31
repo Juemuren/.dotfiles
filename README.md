@@ -4,6 +4,8 @@
 
 如果你只需要参考配置，那么到 [工具列表](#工具列表) 中找到你需要的工具，然后进入目录浏览文件即可。
 
+仓库的设计与脚本规范见 [.docs/ARCHITECTURE.md](.docs/ARCHITECTURE.md)，初始化流程见 [.docs/BOOTSTRAP.md](.docs/BOOTSTRAP.md)，待办事项见 [.docs/TODO.md](.docs/TODO.md)。
+
 ## 工具列表
 
 目前包含这些工具的配置
