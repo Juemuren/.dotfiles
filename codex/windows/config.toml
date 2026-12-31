@@ -11,6 +11,7 @@ allow_login_shell = false
 network_proxy = true
 mentions_v2 = false
 daemon_auto_start = false
+tui_workspace = false
 
 [windows]
 sandbox = "elevated"
@@ -50,7 +51,7 @@ status_line_use_colors = true
 terminal_title = ["activity", "project-name", "run-state", "task-progress"]
 pet = "disabled"
 [tui.keymap.global]
-open_external_editor = "alt-e"
+open_external_editor = ["ctrl-g", "alt-e"]
 
 [notice]
 hide_rate_limit_model_nudge = true
