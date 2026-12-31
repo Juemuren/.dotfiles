@@ -1,6 +1,6 @@
 [dotfiles.winget-scripts]
-source = "scripts/*"
+source = "scripts/*.ps1"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.ps1" },
 ]

@@ -2,8 +2,8 @@
 "~/.npmrc" = { source = "config.ini", mode = "symlink" }
 
 [dotfiles.npm-scripts]
-source = "scripts/*"
+source = "scripts/*.sh"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.sh" },
 ]

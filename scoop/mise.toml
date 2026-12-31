@@ -2,8 +2,8 @@
 scoop_root = { default = "~/scoop", prompt = "Scoop root" }
 
 [dotfiles.scoop-scripts]
-source = "scripts/*"
+source = "scripts/*.ps1"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.ps1" },
 ]

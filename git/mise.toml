@@ -9,9 +9,16 @@ variants = [
   { default = true, target = "~/.config/git/ignore" },
 ]
 
-[dotfiles.git-scripts]
-source = "scripts/*"
+[dotfiles.git-scripts-py]
+source = "scripts/*.py"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.py" },
+]
+
+[dotfiles.git-scripts-sh]
+source = "scripts/*.sh"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*.sh" },
 ]

@@ -11,6 +11,7 @@ variants = [
 [dotfiles.pi-themes]
 source = "themes"
 mode = "symlink-each"
+manifest = "git"
 variants = [
   { default = true, target = "~/.pi/agent/themes" },
 ]

@@ -6,8 +6,8 @@ variants = [
 ]
 
 [dotfiles.delta-themes]
-source = "themes/*"
+source = "themes/*.gitconfig"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.config/delta/themes/*" },
+  { default = true, target = "~/.config/delta/themes/*.gitconfig" },
 ]

@@ -22,17 +22,25 @@ variants = [
   { os = "linux", target = "~/.config/Code/User/tasks.json" },
 ]
 
-[dotfiles.vscode-snippets]
-source = "profiles/global/snippets/*"
+[dotfiles.vscode-snippets-json]
+source = "profiles/global/snippets/*.json"
 mode = "symlink"
 variants = [
-  { os = "windows", target = "~/AppData/Roaming/Code/User/snippets/*" },
-  { os = "linux", target = "~/.config/Code/User/snippets/*" },
+  { os = "windows", target = "~/AppData/Roaming/Code/User/snippets/*.json" },
+  { os = "linux", target = "~/.config/Code/User/snippets/*.json" },
+]
+
+[dotfiles.vscode-snippets-code]
+source = "profiles/global/snippets/*.code-snippets"
+mode = "symlink"
+variants = [
+  { os = "windows", target = "~/AppData/Roaming/Code/User/snippets/*.code-snippets" },
+  { os = "linux", target = "~/.config/Code/User/snippets/*.code-snippets" },
 ]
 
 [dotfiles.vscode-scripts]
-source = "scripts/*"
+source = "scripts/*.py"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.py" },
 ]

@@ -6,15 +6,15 @@ variants = [
 ]
 
 [dotfiles.wt-icons]
-source = "icons/*"
+source = "icons/*.ico"
 mode = "symlink"
 variants = [
-  { os = "windows", target = "~/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/*" },
+  { os = "windows", target = "~/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/*.ico" },
 ]
 
 [dotfiles.wt-scripts]
-source = "scripts/*"
+source = "scripts/*.ps1"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.ps1" },
 ]

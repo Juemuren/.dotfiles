@@ -1,13 +1,14 @@
 [dotfiles.bash-integrations]
 source = "integrations"
 mode = "symlink-each"
+manifest = "git"
 variants = [
   { default = true, target = "~/.config/bash/integrations" },
 ]
 
 [dotfiles.bash-scripts]
-source = "scripts/*"
+source = "scripts/*.sh"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.sh" },
 ]

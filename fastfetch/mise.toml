@@ -4,6 +4,7 @@
 [dotfiles.fastfetch-logos]
 source = "logos"
 mode = "symlink-each"
+manifest = "git"
 variants = [
   { default = true, target = "~/.local/share/fastfetch/logos" },
 ]

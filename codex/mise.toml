@@ -8,13 +8,35 @@ variants = [
 [dotfiles.codex-rules]
 source = "rules"
 mode = "symlink-each"
+manifest = "git"
 variants = [
   { default = true, target = "~/.codex/rules" },
 ]
 
-[dotfiles.codex-scripts]
-source = "scripts/*"
+[dotfiles.codex-scripts-jq]
+source = "scripts/*.jq"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.jq" },
+]
+
+[dotfiles.codex-scripts-sh]
+source = "scripts/*.sh"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*.sh" },
+]
+
+[dotfiles.codex-scripts-ps1]
+source = "scripts/*.ps1"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*.ps1" },
+]
+
+[dotfiles.codex-scripts-py]
+source = "scripts/*.py"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*.py" },
 ]

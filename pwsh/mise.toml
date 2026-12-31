@@ -1,8 +1,8 @@
 [dotfiles.pwsh-scripts]
-source = "scripts/*"
+source = "scripts/*.ps1"
 mode = "symlink"
 variants = [
-  { default = true, target = "~/.local/bin/*" },
+  { default = true, target = "~/.local/bin/*.ps1" },
 ]
 
 [dotfiles.pwsh-profile]
@@ -22,6 +22,7 @@ variants = [
 [dotfiles.pwsh-integrations]
 source = "integrations"
 mode = "symlink-each"
+manifest = "git"
 variants = [
   { os = "windows", target = "~/Documents/PowerShell/integrations" },
 ]
