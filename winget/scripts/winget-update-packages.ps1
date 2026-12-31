@@ -11,10 +11,10 @@ Tab toggles selection, Ctrl+A selects all, Enter upgrades, and Esc cancels.
 Searches package names; previews Markdown through bat without temporary files.
 
 .EXAMPLE
-Update-WinGetPackages.ps1
+winget-update-packages.ps1
 
 .EXAMPLE
-Update-WinGetPackages.ps1 -WhatIf
+winget-update-packages.ps1 -WhatIf
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param()

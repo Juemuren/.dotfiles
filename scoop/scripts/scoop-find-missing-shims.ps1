@@ -9,7 +9,7 @@
 .PARAMETER Replacement
 正则替换文本，默认为空字符串。仅在指定 Pattern 时生效。
 .EXAMPLE
-Find-ScoopMissingShims.ps1 sysinternals -Pattern '(32|64|-x86|-x64)$' -Verbose
+scoop-find-missing-shims.ps1 sysinternals -Pattern '(32|64|-x86|-x64)$' -Verbose
 移除名称末尾的 -x64 / -x86 / 32 / 64，并完整显示转换后的可执行文件和 shim 名称。
 #>
 [CmdletBinding()]

@@ -3,7 +3,7 @@
 .SYNOPSIS
 Refresh Codex desktop paths for node_repl, cua_repl and notify after a Store update.
 .EXAMPLE
-.\repair-codex-mcp.ps1 -WhatIf
+.\codex-repair-mcp.ps1 -WhatIf
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param()

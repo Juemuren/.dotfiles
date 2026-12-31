@@ -212,7 +212,7 @@ def create_candidate(
 
 
 def preview_candidate(output: Path, preview: str) -> None:
-    converter = Path(__file__).with_name("convert-logo.py")
+    converter = Path(__file__).with_name("imagemagick-convert-logo.py")
     for mode in ("braille", "block"):
         if preview in (mode, "both"):
             subprocess.run(
