@@ -2,7 +2,8 @@
 
 本文讨论仓库的整体架构，各部分的详细规范拆分为独立文档：
 
-- 自动化脚本：[AUTOMATION.md](AUTOMATION.md)
+- 脚本规范：[SCRIPTS.md](SCRIPTS.md)
+- 自动化脚本：[AUTO-SCRIPTS.md](AUTO-SCRIPTS.md)
 - 日用脚本：[DAILY-SCRIPTS.md](DAILY-SCRIPTS.md)
 - 映射配置：[PATH-MAPPINGS.md](PATH-MAPPINGS.md)
 
