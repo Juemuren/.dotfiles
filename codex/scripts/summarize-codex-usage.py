@@ -3,11 +3,12 @@
 import argparse
 import csv
 import fnmatch
+import io
 import json
 import os
 import sys
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, tzinfo
 from pathlib import Path
@@ -53,6 +54,22 @@ class UsageEvent:
 
 
 @dataclass(slots=True)
+class RawUsageRecordEvent:
+    timestamp: datetime | None
+    usage: dict[str, Any]
+    model: str
+    cwd: str
+
+
+@dataclass(slots=True)
+class RawTokenCountEvent:
+    timestamp: datetime | None
+    total_usage: dict[str, Any]
+    model: str
+    cwd: str
+
+
+@dataclass(slots=True)
 class SessionUsage:
     path: Path
     session_id: str
@@ -73,33 +90,146 @@ class ScanStats:
     session_ids: set[str] = field(default_factory=set)
 
 
+@dataclass(slots=True)
+class Options:
+    files: list[Path]
+    date_from: datetime | None
+    date_to: datetime | None
+    timezone: tzinfo
+    tokens: list[str]
+    groups: list[str]
+    output_format: str
+    sort_field: str
+    order: str
+    limit: int | None
+    model_pattern: str | None
+    cwd_pattern: str | None
+    thread_sources: set[str]
+    exclude_subagents: bool
+    no_total: bool
+    verbose: bool
+
+
+@dataclass(slots=True)
+class AggregationResult:
+    totals: dict[str, int]
+    rows: list[tuple[tuple[str, ...], dict[str, int]]]
+    stats: ScanStats
+
+
+def parse_tz(value: str) -> tzinfo:
+    if value.lower() == "local":
+        return datetime.now().astimezone().tzinfo or UTC
+    if value.upper() in {"UTC", "Z"}:
+        return UTC
+    try:
+        return ZoneInfo(value)
+    except ZoneInfoNotFoundError as exc:
+        raise argparse.ArgumentTypeError(f"unknown timezone: {value}") from exc
+
+
+def parse_date_or_datetime(value: str) -> date | datetime:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        pass
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid date/time: {value}") from exc
+
+
+def resolve_bound(
+    value: date | datetime | None, tz: tzinfo, *, end_of_day: bool
+) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=tz)
+    bound_time = time.max if end_of_day else time.min
+    return datetime.combine(value, bound_time, tzinfo=tz)
+
+
+def positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer: {value}") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("value must be >= 1")
+    return parsed
+
+
+def parse_comma_list(value: str) -> list[str]:
+    items = [part.strip() for part in value.split(",") if part.strip()]
+    if not items:
+        raise argparse.ArgumentTypeError("list must not be empty")
+    return items
+
+
+class CommaChoices(tuple[str, ...]):
+    def __contains__(self, value: object) -> bool:
+        if isinstance(value, (list, tuple)):
+            return bool(value) and all(tuple.__contains__(self, item) for item in value)
+        return tuple.__contains__(self, value)
+
+
+def parse_token_list(value: str) -> list[str]:
+    allowed = ("all", *TOKEN_ALIASES)
+    tokens = parse_comma_list(value)
+    for token in tokens:
+        if token not in allowed:
+            raise argparse.ArgumentTypeError(
+                f"invalid choice: {token!r} (choose from {', '.join(map(repr, allowed))})"
+            )
+    return tokens
+
+
+def parse_group_list(value: str) -> list[str]:
+    groups = parse_comma_list(value)
+    for group in groups:
+        if group not in GROUP_FIELDS:
+            raise argparse.ArgumentTypeError(
+                f"invalid choice: {group!r} "
+                f"(choose from {', '.join(map(repr, GROUP_FIELDS))})"
+            )
+    return groups
+
+
+def unique(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
+
+
+class HelpFormatter(
+    argparse.RawDescriptionHelpFormatter,
+    argparse.ArgumentDefaultsHelpFormatter,
+):
+    pass
+
+
 def build_parser() -> argparse.ArgumentParser:
+    program = Path(sys.argv[0]).name
+    examples = (
+        program,
+        f"{program} --by day --tokens output",
+        f"{program} --from 2026-12-01 --to 2026-12-31 --format json",
+        f"{program} --by month,model --format csv",
+    )
     parser = argparse.ArgumentParser(
-        prog="summarize-codex-usage.py",
         description="Aggregate Codex token usage from ~/.codex/sessions rollouts.",
-        epilog=(
-            "Token fields: "
-            + ", ".join(TOKEN_FIELDS)
-            + "\nAliases: "
-            + ", ".join(f"{alias}={name}" for alias, name in TOKEN_ALIASES.items())
-            + "\n\nExamples:\n"
-            "  summarize-codex-usage.py\n"
-            "  summarize-codex-usage.py --from 2026-12-01 --to 2026-12-31 --tokens output_tokens\n"
-            "  summarize-codex-usage.py --by day --tokens input_tokens,cached_input_tokens\n"
-            "  summarize-codex-usage.py --by month,model --format csv\n"
-            "  summarize-codex-usage.py ~/.codex/sessions/2026/12 --format json\n"
-        ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
+        formatter_class=HelpFormatter,
     )
     parser.add_argument(
         "paths",
         nargs="*",
-        help="rollout files or directories to scan (default: $CODEX_HOME/sessions)",
+        help="rollout files or directories to scan (when omitted, $CODEX_HOME/sessions)",
     )
     parser.add_argument(
         "--from",
         "--since",
         dest="date_from",
+        type=parse_date_or_datetime,
         metavar="DATE",
         help="start date/time (YYYY-MM-DD or ISO datetime, interpreted in --tz)",
     )
@@ -107,46 +237,55 @@ def build_parser() -> argparse.ArgumentParser:
         "--to",
         "--until",
         dest="date_to",
+        type=parse_date_or_datetime,
         metavar="DATE",
         help="end date/time, inclusive (YYYY-MM-DD or ISO datetime, in --tz)",
     )
     parser.add_argument(
         "--tz",
+        type=parse_tz,
         default="local",
         metavar="TIMEZONE",
-        help="timezone for date filters and day/month grouping (default: local)",
+        help="timezone for date filters and day/month grouping",
     )
     parser.add_argument(
         "--tokens",
         "--token",
         dest="tokens",
-        action="append",
-        metavar="LIST",
-        help="comma-separated token fields to report, or 'all' (default: all)",
+        action="extend",
+        type=parse_token_list,
+        choices=CommaChoices(("all", *TOKEN_ALIASES)),
+        help="token field to report (repeatable or comma-separated; use 'all' for every field)",
     )
     parser.add_argument(
         "--by",
         "--group-by",
         dest="group_by",
-        action="append",
-        metavar="LIST",
-        help="comma-separated grouping fields: " + ", ".join(GROUP_FIELDS),
+        action="extend",
+        type=parse_group_list,
+        choices=CommaChoices(GROUP_FIELDS),
+        help="grouping field (repeatable or comma-separated)",
     )
     parser.add_argument(
         "--format",
+        dest="output_format",
         choices=("table", "json", "jsonl", "csv", "tsv"),
         default="table",
-        help="output format (default: table)",
+        help="output format",
     )
     parser.add_argument(
         "--sort",
-        metavar="FIELD",
-        help="group sort field: a token field or 'key' (default: total_tokens or first selected token)",
+        dest="sort_field",
+        choices=("key", *TOKEN_ALIASES),
+        help=(
+            "group sort field (when omitted, uses total_tokens if selected, "
+            "otherwise the first selected token)"
+        ),
     )
     parser.add_argument(
         "--order",
         choices=("asc", "desc"),
-        help="sort order (default: desc)",
+        help="sort order (when omitted, desc, or asc for key)",
     )
     parser.add_argument(
         "--reverse",
@@ -155,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--limit",
-        type=int,
+        type=positive_int,
         metavar="N",
         help="show only the top N groups",
     )
@@ -171,7 +310,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--thread-source",
-        action="append",
+        action="extend",
+        type=parse_comma_list,
         metavar="LIST",
         help="only include sessions with these thread_source values (comma-separated)",
     )
@@ -194,73 +334,55 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def parse_tz(value: str) -> tzinfo:
-    if value.lower() == "local":
-        return datetime.now().astimezone().tzinfo or UTC
-    if value.upper() in {"UTC", "Z"}:
-        return UTC
+def parse_cli(argv: list[str] | None = None) -> Options:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    raw_timezone = args.tz
+    timezone = parse_tz(raw_timezone) if isinstance(raw_timezone, str) else raw_timezone
+    date_from = resolve_bound(args.date_from, timezone, end_of_day=False)
+    date_to = resolve_bound(args.date_to, timezone, end_of_day=True)
+    if date_from and date_to and date_from > date_to:
+        parser.error("--from must not be later than --to")
+
+    if not args.tokens or "all" in args.tokens:
+        tokens = list(TOKEN_FIELDS)
+    else:
+        tokens = unique([TOKEN_ALIASES[alias] for alias in args.tokens])
+    groups = unique(args.group_by) if args.group_by else []
+    if args.sort_field == "key":
+        sort_field = "key"
+    elif args.sort_field:
+        sort_field = TOKEN_ALIASES[args.sort_field]
+    else:
+        sort_field = "total_tokens" if "total_tokens" in tokens else tokens[0]
+    order = args.order or ("asc" if sort_field == "key" else "desc")
+    if args.reverse:
+        order = "asc" if order == "desc" else "desc"
+
     try:
-        return ZoneInfo(value)
-    except ZoneInfoNotFoundError as exc:
-        raise argparse.ArgumentTypeError(f"unknown timezone: {value}") from exc
+        files = collect_files(args.paths)
+    except ValueError as error:
+        parser.error(str(error))
 
-
-def parse_datetime_arg(value: str, tz: tzinfo, *, end_of_day: bool) -> datetime:
-    try:
-        day = date.fromisoformat(value)
-    except ValueError:
-        try:
-            parsed = datetime.fromisoformat(value)
-        except ValueError as exc:
-            raise argparse.ArgumentTypeError(f"invalid date/time: {value}") from exc
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=tz)
-        return parsed
-
-    if end_of_day:
-        return datetime.combine(day, time.max, tzinfo=tz)
-    return datetime.combine(day, time.min, tzinfo=tz)
-
-
-def split_list(values: list[str] | None) -> list[str]:
-    if not values:
-        return []
-    result: list[str] = []
-    for value in values:
-        result.extend(part.strip() for part in value.split(",") if part.strip())
-    return result
-
-
-def resolve_tokens(
-    values: list[str] | None, parser: argparse.ArgumentParser
-) -> list[str]:
-    requested: list[str] = []
-    for item in split_list(values) or ["all"]:
-        if item.lower() == "all":
-            requested.extend(TOKEN_FIELDS)
-            continue
-        name = TOKEN_ALIASES.get(item, item)
-        if name not in TOKEN_FIELDS:
-            parser.error(
-                f"unknown token field: {item} (valid: {', '.join(TOKEN_FIELDS)})"
-            )
-        if name not in requested:
-            requested.append(name)
-    return requested
-
-
-def resolve_groups(
-    values: list[str] | None, parser: argparse.ArgumentParser
-) -> list[str]:
-    groups: list[str] = []
-    for item in split_list(values):
-        if item not in GROUP_FIELDS:
-            parser.error(
-                f"unknown group field: {item} (valid: {', '.join(GROUP_FIELDS)})"
-            )
-        if item not in groups:
-            groups.append(item)
-    return groups
+    return Options(
+        files=files,
+        date_from=date_from,
+        date_to=date_to,
+        timezone=timezone,
+        tokens=tokens,
+        groups=groups,
+        output_format=args.output_format,
+        sort_field=sort_field,
+        order=order,
+        limit=args.limit,
+        model_pattern=args.model,
+        cwd_pattern=args.cwd,
+        thread_sources=set(args.thread_source or []),
+        exclude_subagents=args.exclude_subagents,
+        no_total=args.no_total,
+        verbose=args.verbose,
+    )
 
 
 def is_rollout_file(path: Path) -> bool:
@@ -271,7 +393,7 @@ def default_codex_home() -> Path:
     return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
 
 
-def collect_files(raw_paths: list[str], parser: argparse.ArgumentParser) -> list[Path]:
+def collect_files(raw_paths: list[str]) -> list[Path]:
     if not raw_paths:
         raw_paths = [str(default_codex_home() / "sessions")]
 
@@ -280,9 +402,9 @@ def collect_files(raw_paths: list[str], parser: argparse.ArgumentParser) -> list
     for raw in raw_paths:
         path = Path(raw).expanduser()
         if not path.exists():
-            parser.error(f"path does not exist: {path}")
-        candidates = [path] if path.is_file() else sorted(path.rglob("*"))
+            raise ValueError(f"path does not exist: {path}")
         explicit_file = path.is_file()
+        candidates = [path] if explicit_file else sorted(path.rglob("*"))
         for candidate in candidates:
             if not candidate.is_file():
                 continue
@@ -317,6 +439,10 @@ def parse_timestamp(value: Any) -> datetime | None:
     return parsed
 
 
+def nonempty_str(value: Any) -> str:
+    return value if isinstance(value, str) and value else ""
+
+
 def normalize_usage(raw: dict[str, Any]) -> dict[str, int]:
     usage: dict[str, int] = {}
     for token_field in TOKEN_FIELDS:
@@ -331,8 +457,8 @@ def normalize_usage(raw: dict[str, Any]) -> dict[str, int]:
 
 
 def extract_thread_source(payload: dict[str, Any]) -> str:
-    thread_source = payload.get("thread_source")
-    if isinstance(thread_source, str) and thread_source:
+    thread_source = nonempty_str(payload.get("thread_source"))
+    if thread_source:
         return thread_source
     source = payload.get("source")
     if isinstance(source, dict) and "subagent" in source:
@@ -351,13 +477,13 @@ def default_session_id(path: Path) -> str:
 
 
 def convert_token_count_events(
-    raw_events: list[tuple[datetime | None, dict[str, Any], str, str]],
+    raw_events: list[RawTokenCountEvent],
     fallback_timestamp: datetime,
 ) -> list[UsageEvent]:
     events: list[UsageEvent] = []
     previous: dict[str, int] | None = None
-    for timestamp, raw_total, model, cwd in raw_events:
-        current = normalize_usage(raw_total)
+    for raw_event in raw_events:
+        current = normalize_usage(raw_event.total_usage)
         if previous is None or current["total_tokens"] < previous["total_tokens"]:
             delta = dict(current)
         else:
@@ -370,10 +496,34 @@ def convert_token_count_events(
             continue
         events.append(
             UsageEvent(
-                timestamp=timestamp or fallback_timestamp,
+                timestamp=raw_event.timestamp or fallback_timestamp,
                 usage=delta,
-                model=model,
-                cwd=cwd,
+                model=raw_event.model,
+                cwd=raw_event.cwd,
+            )
+        )
+    return events
+
+
+def build_usage_events(
+    raw_usage_records: list[RawUsageRecordEvent],
+    raw_token_count: list[RawTokenCountEvent],
+    fallback_timestamp: datetime,
+) -> list[UsageEvent]:
+    if not raw_usage_records:
+        return convert_token_count_events(raw_token_count, fallback_timestamp)
+
+    events: list[UsageEvent] = []
+    for raw_event in raw_usage_records:
+        usage = normalize_usage(raw_event.usage)
+        if not any(usage[token_field] for token_field in TOKEN_FIELDS):
+            continue
+        events.append(
+            UsageEvent(
+                timestamp=raw_event.timestamp or fallback_timestamp,
+                usage=usage,
+                model=raw_event.model,
+                cwd=raw_event.cwd,
             )
         )
     return events
@@ -387,9 +537,8 @@ def parse_rollout(path: Path) -> SessionUsage:
     meta_timestamp: datetime | None = None
     meta_seen = False
     bad_lines = 0
-
-    raw_token_count: list[tuple[datetime | None, dict[str, Any], str, str]] = []
-    raw_usage_records: list[tuple[datetime | None, dict[str, Any], str, str]] = []
+    raw_usage_records: list[RawUsageRecordEvent] = []
+    raw_token_count: list[RawTokenCountEvent] = []
 
     for line in iter_lines(path):
         if not any(marker in line for marker in LINE_MARKERS):
@@ -411,31 +560,32 @@ def parse_rollout(path: Path) -> SessionUsage:
         if event_type == "session_meta":
             if not meta_seen:
                 meta_seen = True
-                candidate_id = payload.get("id") or payload.get("session_id")
-                if isinstance(candidate_id, str) and candidate_id:
-                    session_id = candidate_id
+                session_id = (
+                    nonempty_str(payload.get("id"))
+                    or nonempty_str(payload.get("session_id"))
+                    or session_id
+                )
                 thread_source = extract_thread_source(payload)
-                candidate_cwd = payload.get("cwd")
-                if isinstance(candidate_cwd, str) and candidate_cwd:
-                    current_cwd = candidate_cwd
+                current_cwd = nonempty_str(payload.get("cwd")) or current_cwd
                 meta_timestamp = parse_timestamp(payload.get("timestamp"))
-            if meta_timestamp is None:
-                meta_timestamp = timestamp or parse_timestamp(payload.get("timestamp"))
+            meta_timestamp = (
+                meta_timestamp or timestamp or parse_timestamp(payload.get("timestamp"))
+            )
         elif event_type == "turn_context":
-            model = payload.get("model")
-            if isinstance(model, str) and model:
-                current_model = model
-            cwd = payload.get("cwd")
-            if isinstance(cwd, str) and cwd:
-                current_cwd = cwd
+            current_model = nonempty_str(payload.get("model")) or current_model
+            current_cwd = nonempty_str(payload.get("cwd")) or current_cwd
         elif event_type == "token_usage_record":
             usage = payload.get("usage")
             if not isinstance(usage, dict):
                 continue
-            model = payload.get("model")
-            if not isinstance(model, str) or not model:
-                model = current_model
-            raw_usage_records.append((timestamp, usage, model, current_cwd))
+            raw_usage_records.append(
+                RawUsageRecordEvent(
+                    timestamp=timestamp,
+                    usage=usage,
+                    model=nonempty_str(payload.get("model")) or current_model,
+                    cwd=current_cwd,
+                )
+            )
         elif event_type == "event_msg" and payload.get("type") == "token_count":
             info = payload.get("info")
             if not isinstance(info, dict):
@@ -443,33 +593,25 @@ def parse_rollout(path: Path) -> SessionUsage:
             total_usage = info.get("total_token_usage")
             if not isinstance(total_usage, dict):
                 continue
-            raw_token_count.append((timestamp, total_usage, current_model, current_cwd))
-
-    if meta_timestamp is None:
-        meta_timestamp = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
-
-    events: list[UsageEvent] = []
-    if raw_usage_records:
-        for timestamp, raw_usage, model, cwd in raw_usage_records:
-            usage = normalize_usage(raw_usage)
-            if not any(usage[token_field] for token_field in TOKEN_FIELDS):
-                continue
-            events.append(
-                UsageEvent(
-                    timestamp=timestamp or meta_timestamp,
-                    usage=usage,
-                    model=model,
-                    cwd=cwd,
+            raw_token_count.append(
+                RawTokenCountEvent(
+                    timestamp=timestamp,
+                    total_usage=total_usage,
+                    model=current_model,
+                    cwd=current_cwd,
                 )
             )
-    else:
-        events = convert_token_count_events(raw_token_count, meta_timestamp)
 
+    fallback_timestamp = meta_timestamp or datetime.fromtimestamp(
+        path.stat().st_mtime, tz=UTC
+    )
     return SessionUsage(
         path=path,
         session_id=session_id,
         thread_source=thread_source,
-        events=events,
+        events=build_usage_events(
+            raw_usage_records, raw_token_count, fallback_timestamp
+        ),
         bad_lines=bad_lines,
     )
 
@@ -505,56 +647,24 @@ def dimension_value(
     raise AssertionError(f"unexpected dimension: {dimension}")
 
 
-def format_int(value: int) -> str:
-    return f"{value:,}"
+def event_matches(event: UsageEvent, options: Options) -> bool:
+    if options.date_from and event.timestamp < options.date_from:
+        return False
+    if options.date_to and event.timestamp > options.date_to:
+        return False
+    if not matches_pattern(event.model, options.model_pattern):
+        return False
+    return matches_pattern(event.cwd, options.cwd_pattern)
 
 
-def print_table(
-    headers: list[str],
-    rows: list[list[str]],
-    right_aligned_from: int,
-    footer: list[str] | None = None,
-) -> None:
-    widths = [len(header) for header in headers]
-    for row in rows + ([footer] if footer else []):
-        for index, cell in enumerate(row):
-            widths[index] = max(widths[index], len(cell))
-
-    def format_row(row: list[str]) -> str:
-        cells = []
-        for index, cell in enumerate(row):
-            if index >= right_aligned_from:
-                cells.append(cell.rjust(widths[index]))
-            else:
-                cells.append(cell.ljust(widths[index]))
-        return "  ".join(cells).rstrip()
-
-    print(format_row(headers))
-    print("  ".join("-" * width for width in widths))
-    for row in rows:
-        print(format_row(row))
-    if footer:
-        print("  ".join("-" * width for width in widths))
-        print(format_row(footer))
-
-
-def aggregate(
-    files: list[Path],
-    args: argparse.Namespace,
-    display_tz: tzinfo,
-    groups: list[str],
-    date_from: datetime | None,
-    date_to: datetime | None,
-    thread_sources: set[str],
-    sort_field: str,
-) -> tuple[dict[str, int], list[tuple[tuple[str, ...], dict[str, int]]], ScanStats]:
+def aggregate(options: Options) -> AggregationResult:
     totals = {token_field: 0 for token_field in TOKEN_FIELDS}
     grouped: dict[tuple[str, ...], dict[str, int]] = defaultdict(
         lambda: {token_field: 0 for token_field in TOKEN_FIELDS}
     )
     stats = ScanStats()
 
-    for path in files:
+    for path in options.files:
         try:
             session = parse_rollout(path)
         except Exception as error:  # noqa: BLE001
@@ -565,38 +675,41 @@ def aggregate(
         stats.files_scanned += 1
         stats.bad_lines += session.bad_lines
 
-        if args.exclude_subagents and session.thread_source == "subagent":
+        if options.exclude_subagents and session.thread_source == "subagent":
             continue
-        if thread_sources and session.thread_source not in thread_sources:
+        if (
+            options.thread_sources
+            and session.thread_source not in options.thread_sources
+        ):
             continue
 
         file_has_usage = False
         for event in session.events:
-            if date_from and event.timestamp < date_from:
+            if not event_matches(event, options):
                 continue
-            if date_to and event.timestamp > date_to:
-                continue
-            if not matches_pattern(event.model, args.model):
-                continue
-            if not matches_pattern(event.cwd, args.cwd):
-                continue
-
             file_has_usage = True
             stats.events += 1
-            if stats.min_timestamp is None or event.timestamp < stats.min_timestamp:
-                stats.min_timestamp = event.timestamp
-            if stats.max_timestamp is None or event.timestamp > stats.max_timestamp:
-                stats.max_timestamp = event.timestamp
+            stats.min_timestamp = (
+                event.timestamp
+                if stats.min_timestamp is None
+                else min(stats.min_timestamp, event.timestamp)
+            )
+            stats.max_timestamp = (
+                event.timestamp
+                if stats.max_timestamp is None
+                else max(stats.max_timestamp, event.timestamp)
+            )
 
+            key = tuple(
+                dimension_value(dimension, event, session, options.timezone)
+                for dimension in options.groups
+            )
+            bucket = grouped[key] if options.groups else None
             for token_field in TOKEN_FIELDS:
                 value = event.usage[token_field]
                 totals[token_field] += value
-                if groups:
-                    key = tuple(
-                        dimension_value(dimension, event, session, display_tz)
-                        for dimension in groups
-                    )
-                    grouped[key][token_field] += value
+                if bucket is not None:
+                    bucket[token_field] += value
 
         if file_has_usage:
             stats.files_with_usage += 1
@@ -604,13 +717,15 @@ def aggregate(
 
     sorted_groups = sorted(
         grouped.items(),
-        key=lambda item: item[0] if sort_field == "key" else item[1][sort_field],
-        reverse=args.order == "desc",
+        key=lambda item: (
+            item[0] if options.sort_field == "key" else item[1][options.sort_field]
+        ),
+        reverse=options.order == "desc",
     )
-    if args.limit is not None:
-        sorted_groups = sorted_groups[: args.limit]
+    if options.limit is not None:
+        sorted_groups = sorted_groups[: options.limit]
 
-    return totals, sorted_groups, stats
+    return AggregationResult(totals=totals, rows=sorted_groups, stats=stats)
 
 
 def summary_payload(
@@ -637,145 +752,144 @@ def summary_payload(
     }
 
 
-def main() -> None:
-    parser = build_parser()
-    args = parser.parse_args()
+def selected_values(usage: dict[str, int], options: Options) -> dict[str, int]:
+    return {token: usage[token] for token in options.tokens}
 
-    try:
-        display_tz = parse_tz(args.tz)
-        date_from = (
-            parse_datetime_arg(args.date_from, display_tz, end_of_day=False)
-            if args.date_from
-            else None
-        )
-        date_to = (
-            parse_datetime_arg(args.date_to, display_tz, end_of_day=True)
-            if args.date_to
-            else None
-        )
-    except argparse.ArgumentTypeError as error:
-        parser.error(str(error))
 
-    if date_from and date_to and date_from > date_to:
-        parser.error("--from must not be later than --to")
-    if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be >= 1")
+def selected_record(
+    key: tuple[str, ...],
+    usage: dict[str, int],
+    options: Options,
+) -> dict[str, Any]:
+    return {
+        **dict(zip(options.groups, key)),
+        **selected_values(usage, options),
+    }
 
-    selected_tokens = resolve_tokens(args.tokens, parser)
-    group_fields = resolve_groups(args.group_by, parser)
-    thread_sources = set(split_list(args.thread_source))
 
-    valid_sort_fields = set(TOKEN_FIELDS) | {"key"}
-    if args.sort is not None and args.sort not in valid_sort_fields:
-        parser.error(
-            f"invalid --sort field: {args.sort} (valid: key, {', '.join(TOKEN_FIELDS)})"
-        )
-    default_sort = (
-        "total_tokens" if "total_tokens" in selected_tokens else selected_tokens[0]
-    )
-    sort_field = args.sort or default_sort
-    if not args.order:
-        args.order = "asc" if sort_field == "key" else "desc"
-    if args.reverse:
-        args.order = "asc" if args.order == "desc" else "desc"
+def format_int(value: int) -> str:
+    return f"{value:,}"
 
-    files = collect_files(args.paths, parser)
-    totals, sorted_groups, stats = aggregate(
-        files,
-        args,
-        display_tz,
-        group_fields,
-        date_from,
-        date_to,
-        thread_sources,
-        sort_field,
-    )
 
-    if args.verbose:
-        print(
-            f"scanned {stats.files_scanned} files "
-            f"(failed: {stats.files_failed}, bad lines: {stats.bad_lines}), "
-            f"{len(stats.session_ids)} sessions, {stats.events} usage events",
-            file=sys.stderr,
-        )
+def format_table(
+    headers: list[str],
+    rows: list[list[str]],
+    right_aligned_from: int,
+    footer: list[str] | None = None,
+) -> str:
+    widths = [len(header) for header in headers]
+    for row in rows + ([footer] if footer else []):
+        for index, cell in enumerate(row):
+            widths[index] = max(widths[index], len(cell))
 
-    if args.format == "json":
-        payload = {
-            "summary": summary_payload(
-                stats,
-                display_tz,
-                timezone=str(display_tz),
-                selected_tokens=selected_tokens,
-                group_by=group_fields,
-            ),
-            "totals": {token: totals[token] for token in selected_tokens},
-            "rows": [
-                {
-                    **dict(zip(group_fields, key)),
-                    **{token: usage[token] for token in selected_tokens},
-                }
-                for key, usage in sorted_groups
-            ],
-        }
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
-        return
+    def format_row(row: list[str]) -> str:
+        cells = []
+        for index, cell in enumerate(row):
+            if index >= right_aligned_from:
+                cells.append(cell.rjust(widths[index]))
+            else:
+                cells.append(cell.ljust(widths[index]))
+        return "  ".join(cells).rstrip()
 
-    if args.format == "jsonl":
-        if group_fields:
-            for key, usage in sorted_groups:
-                record = {
-                    **dict(zip(group_fields, key)),
-                    **{token: usage[token] for token in selected_tokens},
-                }
-                print(json.dumps(record, ensure_ascii=False))
-        else:
-            print(
-                json.dumps(
-                    {token: totals[token] for token in selected_tokens},
-                    ensure_ascii=False,
-                )
-            )
-        return
+    separator = "  ".join("-" * width for width in widths)
+    lines = [format_row(headers), separator]
+    lines.extend(format_row(row) for row in rows)
+    if footer:
+        lines.append(separator)
+        lines.append(format_row(footer))
+    return "\n".join(lines) + "\n"
 
-    if args.format in {"csv", "tsv"}:
-        writer = csv.writer(
-            sys.stdout,
-            delimiter="\t" if args.format == "tsv" else ",",
-            lineterminator="\n",
-        )
-        writer.writerow(group_fields + selected_tokens)
-        rows_source: list[tuple[tuple[str, ...], dict[str, int]]] = (
-            sorted_groups if group_fields else [((), totals)]
-        )
-        for key, usage in rows_source:
-            writer.writerow(list(key) + [usage[token] for token in selected_tokens])
-        return
 
-    if group_fields:
-        headers = group_fields + selected_tokens
-        table_rows = [
-            list(key) + [format_int(usage[token]) for token in selected_tokens]
-            for key, usage in sorted_groups
-        ]
-        footer = None
-        if not args.no_total:
-            footer = (
-                ["TOTAL"]
-                + [""] * (len(group_fields) - 1)
-                + [format_int(totals[token]) for token in selected_tokens]
-            )
-        print_table(headers, table_rows, len(group_fields), footer)
+def render_json(options: Options, result: AggregationResult) -> str:
+    payload = {
+        "summary": summary_payload(
+            result.stats,
+            options.timezone,
+            timezone=str(options.timezone),
+            selected_tokens=options.tokens,
+            group_by=options.groups,
+        ),
+        "totals": selected_values(result.totals, options),
+        "rows": [selected_record(key, usage, options) for key, usage in result.rows],
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+def render_jsonl(options: Options, result: AggregationResult) -> str:
+    if options.groups:
+        records = [selected_record(key, usage, options) for key, usage in result.rows]
     else:
-        summary = summary_payload(stats, display_tz)
-        print(
+        records = [selected_values(result.totals, options)]
+    return "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records)
+
+
+def render_delimited(options: Options, result: AggregationResult) -> str:
+    output = io.StringIO()
+    writer = csv.writer(
+        output,
+        delimiter="\t" if options.output_format == "tsv" else ",",
+        lineterminator="\n",
+    )
+    writer.writerow(options.groups + options.tokens)
+    rows = result.rows if options.groups else [((), result.totals)]
+    for key, usage in rows:
+        writer.writerow(list(key) + [usage[token] for token in options.tokens])
+    return output.getvalue()
+
+
+def render_table(options: Options, result: AggregationResult) -> str:
+    if not options.groups:
+        summary = summary_payload(result.stats, options.timezone)
+        header = (
             f"Files: {summary['files_with_usage']}  "
             f"Sessions: {summary['sessions']}  "
             f"Requests: {summary['requests']}  "
-            f"Range: {summary['from'] or '-'} .. {summary['to'] or '-'}"
+            f"Range: {summary['from'] or '-'} .. {summary['to'] or '-'}\n\n"
         )
-        print()
-        metric_rows = [[token, format_int(totals[token])] for token in selected_tokens]
-        print_table(["Metric", "Value"], metric_rows, 1)
+        rows = [[token, format_int(result.totals[token])] for token in options.tokens]
+        return header + format_table(["Metric", "Value"], rows, 1)
+
+    headers = options.groups + options.tokens
+    rows = [
+        list(key) + [format_int(usage[token]) for token in options.tokens]
+        for key, usage in result.rows
+    ]
+    footer = None
+    if not options.no_total:
+        footer = (
+            ["TOTAL"]
+            + [""] * (len(options.groups) - 1)
+            + [format_int(result.totals[token]) for token in options.tokens]
+        )
+    return format_table(headers, rows, len(options.groups), footer)
+
+
+Renderer = Callable[[Options, AggregationResult], str]
+
+RENDERERS: dict[str, Renderer] = {
+    "table": render_table,
+    "json": render_json,
+    "jsonl": render_jsonl,
+    "csv": render_delimited,
+    "tsv": render_delimited,
+}
+
+
+def print_verbose_stats(stats: ScanStats) -> None:
+    print(
+        f"scanned {stats.files_scanned} files "
+        f"(failed: {stats.files_failed}, bad lines: {stats.bad_lines}), "
+        f"{len(stats.session_ids)} sessions, {stats.events} usage events",
+        file=sys.stderr,
+    )
+
+
+def main(argv: list[str] | None = None) -> None:
+    options = parse_cli(argv)
+    result = aggregate(options)
+    if options.verbose:
+        print_verbose_stats(result.stats)
+    sys.stdout.write(RENDERERS[options.output_format](options, result))
 
 
 if __name__ == "__main__":
