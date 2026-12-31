@@ -1,6 +1,6 @@
 # 架构
 
-本文讨论仓库的架构，包含自动化脚本和映射配置两个主要部分。
+本文讨论仓库的架构，包含自动化脚本、日用脚本和映射配置三个主要部分。
 
 ## 目录结构
 
@@ -9,7 +9,7 @@
 ```txt
 .
 ├── .docs             # 跨模块共用的文档
-├── .scripts          # 跨模块共用的脚本
+├── .scripts          # 跨模块共用的自动化脚本
 ├── app               # 各模块的目录
 ├── mise.local.toml   # 启用的模块
 ├── mise.toml         # 各模块顶层目录的映射
@@ -21,31 +21,33 @@
 ```txt
 app
 ├── automation        # 自动化脚本
+├── scripts           # 日用脚本
 ├── mod.just          # 自动化脚本入口
 ├── mise.local.toml   # 变量或机器相关的映射
-├── mise.os.toml      # 各系统专有的映射
+├── mise.windows.toml # Windows 专有的映射
+├── mise.linux.toml   # Linux 专有的映射
 └── mise.toml         # 跨系统共用的映射
 ```
 
 ## 自动化脚本
 
+自动化脚本是在仓库内执行的环境维护脚本。
+
 ### 自动化脚本的目录结构
 
 自动化脚本包含各模块专用的脚本和跨模块共用的脚本
 
-- 各模块专用的脚本保存在每个模块的 `automation` 下
-- 跨模块共用的脚本保存在根目录的 `.scripts` 下
-- 根目录的 `Justfile` 编排命令
-
-自动化脚本的目录结构为
+- 各模块专用的脚本保存在每个模块的 `automation` 下，由模块的 `mod.just` 封装
+- 跨模块共用的脚本保存在根目录的 `.scripts` 下，由各类的 `mod.just` 封装
+- 根目录的 `Justfile` 编排模块或类的 `mod.just` 暴露的命令
 
 ```txt
 .
-├── .scripts          # 跨模块共用的脚本
+├── .scripts          # 跨模块共用的自动化脚本
 │   └── class
 │       └── mod.just  # 各类脚本的入口
 ├── app
-│   ├── automation    # 各模块专用的脚本
+│   ├── automation    # 各模块专用的自动化脚本
 │   │   ├── install                # 安装脚本
 │   │   ├── configure-machine-env  # 机器环境配置脚本
 │   │   ├── generate-path-mappings # 路径映射生成脚本
@@ -96,19 +98,34 @@ app
 - **机器环境配置脚本用于获取本机所需的环境变量并修改用户级环境变量设置。**
 - **路径映射生成脚本用于根据本机状态生成映射并修改映射配置文件。**
 
+## 日用脚本
+
+日用脚本是供日常直接调用的命令脚本。
+
+### 日用脚本的目录结构
+
+每个模块的日用脚本保存在该模块的 `scripts` 下，通过 `mise.toml` 平铺映射到 `~/.local/bin`。所有模块共享同一个目标目录，因此脚本文件名必须在整个仓库内唯一：按大小写不敏感检查，并避免同一个命令名使用不同扩展名。
+
+### 日用脚本的命名规范
+
+- 除 `bash` / `pwsh` 模块外的所有非交互式日用脚本按 `<module>-<action>[-<object>].<ext>` 命名，交互式脚本按 `i<module>[-<action>].<ext>` 命名
+- `bash` 模块脚本，通用操作按 `<action>-<object>` 命名，工具包装脚本按 `<tool>-<action>` 命名，交互式工具包装脚本按 `i<tool>[-<action>].<ext>` 命名
+- `pwsh` 模块脚本，按 `<Verb>-<Noun>.ps1` 命名
+
 ## 映射配置
 
 ### 映射配置的目录结构
 
-映射配置包含每个模块中的 `mise.toml` / `mise.os.toml` / `mise.local.toml` 文件。
+映射配置包含每个模块中的 `mise.toml` / `mise.windows.toml` / `mise.linux.toml` / `mise.local.toml` 文件。
 
 映射配置的目录结构为
 
 ```txt
 app
-├── mise.local.toml   # 变量或机器相关的映射
-├── mise.os.toml      # 各系统专有的映射
-└── mise.toml         # 跨系统共用的映射
+├── mise.local.toml    # 变量或机器相关的映射
+├── mise.windows.toml  # Windows 专有的映射
+├── mise.linux.toml    # Linux 专有的映射
+└── mise.toml          # 跨系统共用的映射
 ```
 
 ### 映射配置的文件职责
@@ -131,10 +148,10 @@ app
 
   ```toml
   [dotfiles.bash-scripts]
-  source = "scripts"
-  mode = "symlink-each"
+  source = "scripts/*.sh"
+  mode = "symlink"
   variants = [
-    { default = true, target = "~/.local/bin" },
+    { default = true, target = "~/.local/bin/*.sh" },
   ]
   ```
 
@@ -145,7 +162,7 @@ app
   "~/.atuin/config.toml" = { source = "config.toml", mode = "symlink" }
   ```
 
-- 如果不同系统使用不同的源路径，那么映射写在 `mise.os.toml` 中
+- 如果不同系统使用不同的源路径，那么映射写在 `mise.windows.toml` / `mise.linux.toml` 中
 
   ```toml
   # mise.windows.toml
@@ -168,7 +185,60 @@ app
 
   如果目标路径可以从本机状态获取，那么由模块的 `generate-path-mappings` 命令生成这些映射
 
-### 区分共用源路径和专用源路径
+### 映射配置的编写规范
+
+#### 通配符
+
+- 源路径使用明确的文件模式，源和目标的通配符一一对应，并显式保留扩展名，不使用 `scripts/*` 这类裸通配
+
+  ```toml
+  [dotfiles.bash-scripts]
+  source = "scripts/*.sh"
+  mode = "symlink"
+  variants = [
+    { default = true, target = "~/.local/bin/*.sh" },
+  ]
+  ```
+
+- 同一目录包含多个扩展名时按扩展名拆分成多个条目
+
+  ```toml
+  [dotfiles.codex-scripts-py]
+  source = "scripts/*.py"
+  mode = "symlink"
+  variants = [
+    { default = true, target = "~/.local/bin/*.py" },
+  ]
+
+  [dotfiles.codex-scripts-sh]
+  source = "scripts/*.sh"
+  mode = "symlink"
+  variants = [
+    { default = true, target = "~/.local/bin/*.sh" },
+  ]
+  ```
+
+#### 共享目标目录
+
+多个条目映射到同一目标目录时，使用按文件匹配的通配符分别映射，不要用目录级映射接管整个目标目录
+
+```toml
+[dotfiles.bash-scripts]
+source = "scripts/*.sh"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*.sh" },
+]
+
+[dotfiles.codex-scripts-py]
+source = "scripts/*.py"
+mode = "symlink"
+variants = [
+  { default = true, target = "~/.local/bin/*.py" },
+]
+```
+
+#### 区分共用源路径和专用源路径
 
 请按照如下方式区分不同系统是否使用相同的源路径
 
@@ -183,7 +253,7 @@ codex
     └── config.toml   # Windows 专用的源路径
 ```
 
-### 区分子目录链接和逐文件链接
+#### 区分子目录链接和逐文件链接
 
 请注意区分 `* + symlink` 和 `symlink-each` 这两种目录遍历方式
 
