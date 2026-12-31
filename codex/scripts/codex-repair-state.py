@@ -4,12 +4,15 @@
 
 import argparse
 import json
-import os
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.codex_sessions import state_db_path
 
 
 class Thread(NamedTuple):
@@ -17,35 +20,48 @@ class Thread(NamedTuple):
     rollout_path: Path
 
 
-def parse_args() -> argparse.Namespace:
+def build_parser() -> argparse.ArgumentParser:
+    program = Path(sys.argv[0]).name
+    examples = (program, f"{program} --doctor")
     parser = argparse.ArgumentParser(
-        description="Remove Codex state DB rows whose rollout files are missing."
+        description="Remove Codex state DB rows whose rollout files are missing.",
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--doctor",
         action="store_true",
         help="run codex doctor and include its stale-row count",
     )
-    return parser.parse_args()
+    return parser
 
 
-def get_database_path() -> Path:
-    codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-    return Path(codex_home, "state_5.sqlite")
-
-
-def get_doctor_stale_count() -> int:
-    result = subprocess.run(
-        ["codex", "doctor", "--json"],
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-    report = json.loads(result.stdout)
-    thread_check = next(
-        check for check in report["checks"].values() if check["category"] == "threads"
-    )
-    return int(thread_check["details"].get("rollout DB stale rows", 0))
+def get_doctor_stale_count() -> int | None:
+    try:
+        result = subprocess.run(
+            ["codex", "doctor", "--json"],
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+        )
+        report = json.loads(result.stdout)
+        thread_check = next(
+            check
+            for check in report["checks"].values()
+            if check["category"] == "threads"
+        )
+        return int(thread_check["details"].get("rollout DB stale rows", 0))
+    except (
+        OSError,
+        json.JSONDecodeError,
+        KeyError,
+        StopIteration,
+        TypeError,
+        ValueError,
+    ) as error:
+        detail = str(error) or type(error).__name__
+        print(f"warning: failed to run codex doctor: {detail}", file=sys.stderr)
+        return None
 
 
 def find_missing_threads(database: Path) -> list[Thread]:
@@ -95,9 +111,12 @@ def delete_threads(database: Path, threads: list[Thread]) -> int:
     return cursor.rowcount
 
 
-def main() -> None:
-    args = parse_args()
-    database = get_database_path()
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
+    database = state_db_path()
+    if not database.is_file():
+        print(f"error: state DB not found: {database}", file=sys.stderr)
+        raise SystemExit(1)
     doctor_stale_count = get_doctor_stale_count() if args.doctor else None
     missing_threads = find_missing_threads(database)
 

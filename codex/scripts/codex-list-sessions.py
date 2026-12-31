@@ -3,29 +3,35 @@
 """List Codex sessions in a date range, searching by session title."""
 
 import argparse
-import csv
-import io
-import json
 import sys
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from codex.scripts.lib.codex_sessions import (
+from lib.codex_sessions import (
     SessionInfo,
+    add_format_argument,
     format_table,
     load_sessions,
     matches_pattern,
+    parse_comma_list,
     parse_date,
+    render_delimited,
+    render_json,
+    render_jsonl,
+    validate_date_range,
 )
+
+SESSION_FIELDS = ["date", "title", "id", "thread_source"]
 
 
 def build_parser() -> argparse.ArgumentParser:
     program = Path(sys.argv[0]).name
     examples = (
         program,
-        f"{program} 字体 --from 2026-12-01 --to 2026-12-31",
+        f"{program} 标题 --from 2026-12-01 --to 2026-12-31",
         f"{program} --exclude-subagents --format json",
     )
     parser = argparse.ArgumentParser(
@@ -57,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--thread-source",
         action="extend",
+        type=parse_comma_list,
         metavar="LIST",
         help="only include these thread_source values (repeatable or comma-separated)",
     )
@@ -76,13 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="omit the TOTAL footer row in table output",
     )
-    parser.add_argument(
-        "--format",
-        dest="output_format",
-        choices=("table", "json", "jsonl", "csv", "tsv"),
-        default="table",
-        help="output format",
-    )
+    add_format_argument(parser, ("table", "json", "jsonl", "csv", "tsv"), "table")
     return parser
 
 
@@ -124,69 +125,23 @@ def one_line(value: str) -> str:
     return " ".join(value.split())
 
 
-def render_json(rows: list[SessionInfo]) -> str:
-    payload = {
-        "total": len(rows),
-        "rows": [
-            {
-                "date": session.date.isoformat() if session.date else None,
-                "title": session.title,
-                "id": session.id,
-                "thread_source": session.thread_source,
-            }
-            for session in rows
-        ],
+def session_record(session: SessionInfo) -> dict[str, object]:
+    return {
+        "date": session.date.isoformat() if session.date else None,
+        "title": session.title,
+        "id": session.id,
+        "thread_source": session.thread_source,
     }
-    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-
-
-def render_jsonl(rows: list[SessionInfo]) -> str:
-    return "".join(
-        json.dumps(
-            {
-                "date": session.date.isoformat() if session.date else None,
-                "title": session.title,
-                "id": session.id,
-                "thread_source": session.thread_source,
-            },
-            ensure_ascii=False,
-        )
-        + "\n"
-        for session in rows
-    )
-
-
-def render_delimited(rows: list[SessionInfo], output_format: str) -> str:
-    output = io.StringIO()
-    writer = csv.writer(
-        output,
-        delimiter="\t" if output_format == "tsv" else ",",
-        lineterminator="\n",
-    )
-    writer.writerow(["date", "title", "id", "thread_source"])
-    for session in rows:
-        writer.writerow(
-            [
-                session.date.isoformat() if session.date else "",
-                session.title,
-                session.id,
-                session.thread_source,
-            ]
-        )
-    return output.getvalue()
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.date_from and args.date_to and args.date_from > args.date_to:
-        parser.error("--from must not be later than --to")
+    validate_date_range(parser, args.date_from, args.date_to)
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be >= 1")
 
-    thread_sources: set[str] = set()
-    for value in args.thread_source or []:
-        thread_sources.update(part for part in value.split(",") if part)
+    thread_sources = set(args.thread_source or [])
 
     rows = [
         session
@@ -210,15 +165,15 @@ def main(argv: list[str] | None = None) -> None:
     if args.limit is not None:
         rows = rows[: args.limit]
 
-    if args.output_format == "json":
-        output = render_json(rows)
-    elif args.output_format == "jsonl":
-        output = render_jsonl(rows)
-    elif args.output_format in ("csv", "tsv"):
-        output = render_delimited(rows, args.output_format)
-    else:
-        output = render_table(rows, args.no_total)
-    sys.stdout.write(output)
+    records = [session_record(session) for session in rows]
+    renderers: dict[str, Callable[[], str]] = {
+        "table": lambda: render_table(rows, args.no_total),
+        "json": lambda: render_json({"total": len(records), "rows": records}),
+        "jsonl": lambda: render_jsonl(records),
+        "csv": lambda: render_delimited(records, SESSION_FIELDS, "csv"),
+        "tsv": lambda: render_delimited(records, SESSION_FIELDS, "tsv"),
+    }
+    sys.stdout.write(renderers[args.output_format]())
 
 
 if __name__ == "__main__":

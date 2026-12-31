@@ -1,7 +1,9 @@
 """Shared helpers for Codex session day-to-day scripts."""
 
 import argparse
+import csv
 import fnmatch
+import io
 import json
 import os
 import re
@@ -52,6 +54,36 @@ def parse_date(value: str) -> date:
         return date.fromisoformat(value)
     except ValueError as error:
         raise argparse.ArgumentTypeError(f"invalid date: {value}") from error
+
+
+def parse_comma_list(value: str) -> list[str]:
+    items = [part.strip() for part in value.split(",") if part.strip()]
+    if not items:
+        raise argparse.ArgumentTypeError("list must not be empty")
+    return items
+
+
+def validate_date_range(
+    parser: argparse.ArgumentParser,
+    date_from: date | datetime | None,
+    date_to: date | datetime | None,
+) -> None:
+    if date_from and date_to and date_from > date_to:
+        parser.error("--from must not be later than --to")
+
+
+def add_format_argument(
+    parser: argparse.ArgumentParser,
+    choices: tuple[str, ...],
+    default: str,
+) -> None:
+    parser.add_argument(
+        "--format",
+        dest="output_format",
+        choices=choices,
+        default=default,
+        help="output format",
+    )
 
 
 def default_codex_home() -> Path:
@@ -204,6 +236,17 @@ def find_session(session_id: str) -> SessionInfo | None:
             f"ambiguous session id prefix {session_id!r} matches {len(matches)} sessions"
         )
     return None
+
+
+def open_session(session_id: str) -> tuple[SessionInfo, Path]:
+    """Resolve a session id to its metadata and rollout file."""
+    session = find_session(session_id)
+    if session is None:
+        raise ValueError(f"session not found: {session_id}")
+    path = resolve_session_file(session.id, session.rollout_path)
+    if path is None:
+        raise ValueError(f"rollout file not found for session: {session.id}")
+    return session, path
 
 
 def load_sessions() -> list[SessionInfo]:
@@ -400,6 +443,62 @@ def is_injected_user_message(payload: dict[str, Any], text: str) -> bool:
         if isinstance(kinds, list) and kinds:
             return "user.text" not in kinds
     return text.lstrip().startswith(INJECTED_USER_PREFIXES)
+
+
+def message_record(
+    index: int,
+    message: Message,
+    *,
+    include_role: bool,
+) -> dict[str, object]:
+    record: dict[str, object] = {
+        "index": index,
+        "timestamp": format_local(message.timestamp) if message.timestamp else None,
+    }
+    if include_role:
+        record["role"] = message.role
+    record["text"] = message.text.strip()
+    return record
+
+
+def render_message_text(messages: list[Message], *, include_role: bool) -> str:
+    blocks = []
+    for index, message in enumerate(messages, start=1):
+        timestamp = format_local(message.timestamp) if message.timestamp else "-"
+        header = (
+            f"[{index}] {message.role} {timestamp}"
+            if include_role
+            else f"[{index}] {timestamp}"
+        )
+        blocks.append(f"{header}\n{message.text.strip()}")
+    if not blocks:
+        return ""
+    return "\n\n".join(blocks) + "\n"
+
+
+def render_json(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+def render_jsonl(records: list[dict[str, Any]]) -> str:
+    return "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records)
+
+
+def render_delimited(
+    records: list[dict[str, Any]],
+    fieldnames: list[str],
+    output_format: str,
+) -> str:
+    output = io.StringIO()
+    writer = csv.writer(
+        output,
+        delimiter="\t" if output_format == "tsv" else ",",
+        lineterminator="\n",
+    )
+    writer.writerow(fieldnames)
+    for record in records:
+        writer.writerow([record[field] for field in fieldnames])
+    return output.getvalue()
 
 
 def format_table(

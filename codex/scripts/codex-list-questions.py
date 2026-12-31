@@ -3,21 +3,24 @@
 """List all user questions in a single Codex session."""
 
 import argparse
-import csv
-import io
-import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from codex.scripts.lib.codex_sessions import (
-    Message,
-    find_session,
-    format_local,
+from lib.codex_sessions import (
+    add_format_argument,
     iter_messages,
-    resolve_session_file,
+    message_record,
+    open_session,
+    render_delimited,
+    render_json,
+    render_jsonl,
+    render_message_text,
 )
+
+MESSAGE_FIELDS = ["index", "timestamp", "text"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -37,67 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="include injected user messages such as AGENTS.md instructions",
     )
-    parser.add_argument(
-        "--format",
-        dest="output_format",
-        choices=("text", "json", "jsonl", "csv", "tsv"),
-        default="text",
-        help="output format",
-    )
+    add_format_argument(parser, ("text", "json", "jsonl", "csv", "tsv"), "text")
     return parser
-
-
-def render_text(messages: list[Message]) -> str:
-    blocks = []
-    for index, message in enumerate(messages, start=1):
-        timestamp = format_local(message.timestamp) if message.timestamp else "-"
-        blocks.append(f"[{index}] {timestamp}\n{message.text.strip()}")
-    if not blocks:
-        return ""
-    return "\n\n".join(blocks) + "\n"
-
-
-def record(index: int, message: Message) -> dict[str, object]:
-    return {
-        "index": index,
-        "timestamp": format_local(message.timestamp) if message.timestamp else None,
-        "text": message.text.strip(),
-    }
-
-
-def render_json(session_id: str, messages: list[Message]) -> str:
-    payload = {
-        "session": session_id,
-        "count": len(messages),
-        "rows": [record(index, message) for index, message in enumerate(messages, 1)],
-    }
-    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-
-
-def render_jsonl(messages: list[Message]) -> str:
-    return "".join(
-        json.dumps(record(index, message), ensure_ascii=False) + "\n"
-        for index, message in enumerate(messages, 1)
-    )
-
-
-def render_delimited(messages: list[Message], output_format: str) -> str:
-    output = io.StringIO()
-    writer = csv.writer(
-        output,
-        delimiter="\t" if output_format == "tsv" else ",",
-        lineterminator="\n",
-    )
-    writer.writerow(["index", "timestamp", "text"])
-    for index, message in enumerate(messages, 1):
-        writer.writerow(
-            [
-                index,
-                format_local(message.timestamp) if message.timestamp else "",
-                message.text.strip(),
-            ]
-        )
-    return output.getvalue()
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -105,15 +49,9 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     try:
-        session = find_session(args.session_id)
+        session, path = open_session(args.session_id)
     except ValueError as error:
         parser.error(str(error))
-    if session is None:
-        parser.error(f"session not found: {args.session_id}")
-
-    path = resolve_session_file(session.id, session.rollout_path)
-    if path is None:
-        parser.error(f"rollout file not found for session: {session.id}")
 
     messages = list(
         iter_messages(
@@ -122,16 +60,20 @@ def main(argv: list[str] | None = None) -> None:
             include_injected=args.include_injected,
         )
     )
-
-    if args.output_format == "json":
-        output = render_json(session.id, messages)
-    elif args.output_format == "jsonl":
-        output = render_jsonl(messages)
-    elif args.output_format in ("csv", "tsv"):
-        output = render_delimited(messages, args.output_format)
-    else:
-        output = render_text(messages)
-    sys.stdout.write(output)
+    records = [
+        message_record(index, message, include_role=False)
+        for index, message in enumerate(messages, start=1)
+    ]
+    renderers: dict[str, Callable[[], str]] = {
+        "text": lambda: render_message_text(messages, include_role=False),
+        "json": lambda: render_json(
+            {"session": session.id, "count": len(records), "rows": records}
+        ),
+        "jsonl": lambda: render_jsonl(records),
+        "csv": lambda: render_delimited(records, MESSAGE_FIELDS, "csv"),
+        "tsv": lambda: render_delimited(records, MESSAGE_FIELDS, "tsv"),
+    }
+    sys.stdout.write(renderers[args.output_format]())
 
 
 if __name__ == "__main__":

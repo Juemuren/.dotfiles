@@ -3,21 +3,31 @@
 """Aggregate Codex token usage from ~/.codex/sessions rollouts."""
 
 import argparse
-import csv
-import fnmatch
-import io
 import json
-import os
 import sys
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, tzinfo
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from compression import zstd
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.codex_sessions import (
+    collect_rollout_files,
+    default_session_id,
+    format_table,
+    iter_rollout_lines,
+    matches_pattern,
+    nonempty_str,
+    parse_comma_list,
+    parse_timestamp,
+    render_delimited,
+    render_jsonl,
+    validate_date_range,
+)
 
 TOKEN_FIELDS = (
     "input_tokens",
@@ -160,13 +170,6 @@ def positive_int(value: str) -> int:
     if parsed < 1:
         raise argparse.ArgumentTypeError("value must be >= 1")
     return parsed
-
-
-def parse_comma_list(value: str) -> list[str]:
-    items = [part.strip() for part in value.split(",") if part.strip()]
-    if not items:
-        raise argparse.ArgumentTypeError("list must not be empty")
-    return items
 
 
 class CommaChoices(tuple[str, ...]):
@@ -344,8 +347,7 @@ def parse_cli(argv: list[str] | None = None) -> Options:
     timezone = parse_tz(raw_timezone) if isinstance(raw_timezone, str) else raw_timezone
     date_from = resolve_bound(args.date_from, timezone, end_of_day=False)
     date_to = resolve_bound(args.date_to, timezone, end_of_day=True)
-    if date_from and date_to and date_from > date_to:
-        parser.error("--from must not be later than --to")
+    validate_date_range(parser, date_from, date_to)
 
     if not args.tokens or "all" in args.tokens:
         tokens = list(TOKEN_FIELDS)
@@ -363,7 +365,7 @@ def parse_cli(argv: list[str] | None = None) -> Options:
         order = "asc" if order == "desc" else "desc"
 
     try:
-        files = collect_files(args.paths)
+        files = collect_rollout_files(args.paths)
     except ValueError as error:
         parser.error(str(error))
 
@@ -385,64 +387,6 @@ def parse_cli(argv: list[str] | None = None) -> Options:
         no_total=args.no_total,
         verbose=args.verbose,
     )
-
-
-def is_rollout_file(path: Path) -> bool:
-    return path.name.endswith(".jsonl") or path.name.endswith(".zst")
-
-
-def default_codex_home() -> Path:
-    return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-
-
-def collect_files(raw_paths: list[str]) -> list[Path]:
-    if not raw_paths:
-        raw_paths = [str(default_codex_home() / "sessions")]
-
-    files: list[Path] = []
-    seen: set[Path] = set()
-    for raw in raw_paths:
-        path = Path(raw).expanduser()
-        if not path.exists():
-            raise ValueError(f"path does not exist: {path}")
-        explicit_file = path.is_file()
-        candidates = [path] if explicit_file else sorted(path.rglob("*"))
-        for candidate in candidates:
-            if not candidate.is_file():
-                continue
-            if not explicit_file and not is_rollout_file(candidate):
-                continue
-            resolved = candidate.resolve()
-            if resolved in seen:
-                continue
-            seen.add(resolved)
-            files.append(candidate)
-    return files
-
-
-def iter_lines(path: Path) -> Iterator[str]:
-    if path.suffix == ".zst":
-        with zstd.open(path, "rt", encoding="utf-8") as handle:
-            yield from handle
-    else:
-        with path.open("rt", encoding="utf-8") as handle:
-            yield from handle
-
-
-def parse_timestamp(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=UTC)
-    return parsed
-
-
-def nonempty_str(value: Any) -> str:
-    return value if isinstance(value, str) and value else ""
 
 
 def normalize_usage(raw: dict[str, Any]) -> dict[str, int]:
@@ -468,14 +412,6 @@ def extract_thread_source(payload: dict[str, Any]) -> str:
     if isinstance(source, str) and source:
         return source
     return ""
-
-
-def default_session_id(path: Path) -> str:
-    name = path.name
-    for suffix in (".jsonl.zst", ".zst", ".jsonl"):
-        if name.endswith(suffix):
-            return name[: -len(suffix)]
-    return name
 
 
 def convert_token_count_events(
@@ -542,7 +478,7 @@ def parse_rollout(path: Path) -> SessionUsage:
     raw_usage_records: list[RawUsageRecordEvent] = []
     raw_token_count: list[RawTokenCountEvent] = []
 
-    for line in iter_lines(path):
+    for line in iter_rollout_lines(path):
         if not any(marker in line for marker in LINE_MARKERS):
             continue
         try:
@@ -616,16 +552,6 @@ def parse_rollout(path: Path) -> SessionUsage:
         ),
         bad_lines=bad_lines,
     )
-
-
-def matches_pattern(value: str, pattern: str | None) -> bool:
-    if not pattern:
-        return True
-    lowered_value = value.lower()
-    lowered_pattern = pattern.lower()
-    if any(char in lowered_pattern for char in "*?["):
-        return fnmatch.fnmatchcase(lowered_value, lowered_pattern)
-    return lowered_pattern in lowered_value
 
 
 def dimension_value(
@@ -773,33 +699,10 @@ def format_int(value: int) -> str:
     return f"{value:,}"
 
 
-def format_table(
-    headers: list[str],
-    rows: list[list[str]],
-    right_aligned_from: int,
-    footer: list[str] | None = None,
-) -> str:
-    widths = [len(header) for header in headers]
-    for row in rows + ([footer] if footer else []):
-        for index, cell in enumerate(row):
-            widths[index] = max(widths[index], len(cell))
-
-    def format_row(row: list[str]) -> str:
-        cells = []
-        for index, cell in enumerate(row):
-            if index >= right_aligned_from:
-                cells.append(cell.rjust(widths[index]))
-            else:
-                cells.append(cell.ljust(widths[index]))
-        return "  ".join(cells).rstrip()
-
-    separator = "  ".join("-" * width for width in widths)
-    lines = [format_row(headers), separator]
-    lines.extend(format_row(row) for row in rows)
-    if footer:
-        lines.append(separator)
-        lines.append(format_row(footer))
-    return "\n".join(lines) + "\n"
+def selected_rows(options: Options, result: AggregationResult) -> list[dict[str, Any]]:
+    if not options.groups:
+        return [selected_values(result.totals, options)]
+    return [selected_record(key, usage, options) for key, usage in result.rows]
 
 
 def render_json(options: Options, result: AggregationResult) -> str:
@@ -817,26 +720,15 @@ def render_json(options: Options, result: AggregationResult) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
-def render_jsonl(options: Options, result: AggregationResult) -> str:
-    if options.groups:
-        records = [selected_record(key, usage, options) for key, usage in result.rows]
-    else:
-        records = [selected_values(result.totals, options)]
-    return "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records)
-
-
-def render_delimited(options: Options, result: AggregationResult) -> str:
-    output = io.StringIO()
-    writer = csv.writer(
-        output,
-        delimiter="\t" if options.output_format == "tsv" else ",",
-        lineterminator="\n",
+def render_flat(options: Options, result: AggregationResult) -> str:
+    records = selected_rows(options, result)
+    if options.output_format == "jsonl":
+        return render_jsonl(records)
+    return render_delimited(
+        records,
+        options.groups + options.tokens,
+        options.output_format,
     )
-    writer.writerow(options.groups + options.tokens)
-    rows = result.rows if options.groups else [((), result.totals)]
-    for key, usage in rows:
-        writer.writerow(list(key) + [usage[token] for token in options.tokens])
-    return output.getvalue()
 
 
 def render_table(options: Options, result: AggregationResult) -> str:
@@ -871,9 +763,9 @@ Renderer = Callable[[Options, AggregationResult], str]
 RENDERERS: dict[str, Renderer] = {
     "table": render_table,
     "json": render_json,
-    "jsonl": render_jsonl,
-    "csv": render_delimited,
-    "tsv": render_delimited,
+    "jsonl": render_flat,
+    "csv": render_flat,
+    "tsv": render_flat,
 }
 
 

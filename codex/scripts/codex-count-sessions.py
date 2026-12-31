@@ -3,22 +3,27 @@
 """Count Codex sessions per day from ~/.codex/sessions rollouts."""
 
 import argparse
-import csv
-import io
-import json
 import sys
 from collections import Counter
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from codex.scripts.lib.codex_sessions import (
+from lib.codex_sessions import (
+    add_format_argument,
     collect_rollout_files,
     format_table,
     parse_date,
+    render_delimited,
+    render_json,
+    render_jsonl,
     rollout_date,
+    validate_date_range,
 )
+
+COUNT_FIELDS = ["date", "sessions"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,13 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="omit the TOTAL footer row in table output",
     )
-    parser.add_argument(
-        "--format",
-        dest="output_format",
-        choices=("table", "json", "jsonl", "csv", "tsv"),
-        default="table",
-        help="output format",
-    )
+    add_format_argument(parser, ("table", "json", "jsonl", "csv", "tsv"), "table")
     return parser
 
 
@@ -130,43 +129,14 @@ def render_table(
     return format_table(["Date", "Sessions"], values, 1, footer)
 
 
-def render_json(rows: list[tuple[date, int]]) -> str:
-    payload = {
-        "total": sum(count for _, count in rows),
-        "rows": [{"date": day.isoformat(), "sessions": count} for day, count in rows],
-    }
-    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-
-
-def render_jsonl(rows: list[tuple[date, int]]) -> str:
-    return "".join(
-        json.dumps({"date": day.isoformat(), "sessions": count}) + "\n"
-        for day, count in rows
-    )
-
-
-def render_delimited(
-    rows: list[tuple[date, int]],
-    output_format: str,
-) -> str:
-    output = io.StringIO()
-    writer = csv.writer(
-        output,
-        delimiter="\t" if output_format == "tsv" else ",",
-        lineterminator="\n",
-    )
-    writer.writerow(["date", "sessions"])
-    for day, count in rows:
-        writer.writerow([day.isoformat(), count])
-    return output.getvalue()
+def count_records(rows: list[tuple[date, int]]) -> list[dict[str, object]]:
+    return [{"date": day.isoformat(), "sessions": count} for day, count in rows]
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-
-    if args.date_from and args.date_to and args.date_from > args.date_to:
-        parser.error("--from must not be later than --to")
+    validate_date_range(parser, args.date_from, args.date_to)
 
     try:
         files = collect_rollout_files(args.paths)
@@ -175,17 +145,18 @@ def main(argv: list[str] | None = None) -> None:
 
     counts = count_sessions(files, args.date_from, args.date_to)
     rows = render_rows(counts, args.date_from, args.date_to, args.fill)
+    records = count_records(rows)
+    renderers: dict[str, Callable[[], str]] = {
+        "table": lambda: render_table(rows, args.no_total),
+        "json": lambda: render_json(
+            {"total": sum(count for _, count in rows), "rows": records}
+        ),
+        "jsonl": lambda: render_jsonl(records),
+        "csv": lambda: render_delimited(records, COUNT_FIELDS, "csv"),
+        "tsv": lambda: render_delimited(records, COUNT_FIELDS, "tsv"),
+    }
 
-    if args.output_format == "json":
-        output = render_json(rows)
-    elif args.output_format == "jsonl":
-        output = render_jsonl(rows)
-    elif args.output_format in ("csv", "tsv"):
-        output = render_delimited(rows, args.output_format)
-    else:
-        output = render_table(rows, args.no_total)
-
-    sys.stdout.write(output)
+    sys.stdout.write(renderers[args.output_format]())
 
 
 if __name__ == "__main__":
