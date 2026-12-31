@@ -294,13 +294,13 @@ mise dot status
 记录环境
 
 ```sh
-just record scoop tex
+just record scoop <module>
 ```
 
 恢复环境
 
 ```sh
-just restore tex
+just restore <module>
 ```
 
 此时不会根据 `modules.json` 自动展开依赖。默认的 `just record` 和 `just restore` 不会记录会恢复任何模块的环境。
@@ -314,15 +314,25 @@ mise dot diff
 mise dot apply
 ```
 
+由于 `mise dot diff` 输出原始的差异内容且并不完全符合 Diff 格式，因此使用工具查看 Diff 前需要进行剔除文本。可以使用仓库提供的 `just` 命令预览差异
+
+```sh
+just preview
+```
+
 如果需要修改选择的工具，那么要进行一阶段的重新部署。在 `mise.local.toml` 中修改 `dotfile_groups` 后，进行一阶段的重新部署
 
 ```sh
 mise dot apply --prune
 ```
 
-由于添加了 `--prune` 参数，会自动删除 `dotfile_groups` 中已撤销的目录链接。但此时二阶段部署的文件仍然存在，只是指向了已删除的目录。
+由于添加了 `--prune` 参数，会自动删除 `dotfile_groups` 中已撤销的目录链接。但此时二阶段部署的文件仍然存在，只是指向了已删除的目录；并且用通配符映射的文件修改名称后，旧的链接不会自动删除。可以使用仓库提供的 `just` 命令重新部署
 
-如果希望彻底清除死链接，那么请不要运行 `mise dot apply --prune`，而是取消部署后再重新完整地部署一次
+```sh
+just deploy
+```
+
+如果希望彻底清除死链接，也可以取消部署后再重新完整地部署一次
 
 ```sh
 mise dot unapply

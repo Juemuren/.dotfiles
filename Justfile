@@ -25,6 +25,7 @@ mod windows '.scripts/windows'
 mod unix '.scripts/unix'
 
 mod checks '.scripts/checks'
+mod dotfiles '.scripts/dotfiles'
 
 [windows]
 record *modules: (windows::record-selected modules)
@@ -48,7 +49,8 @@ preview:
     mise dot diff | awk -f diff.awk | delta
 
 deploy:
-    mise dot apply --force --yes
+    mise dot apply --prune --force --yes
+    just dotfiles::prune
 
 [windows]
 undeploy: windows::undeploy
