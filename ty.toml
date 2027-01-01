@@ -1,0 +1,3 @@
+[project-manager]
+# 使用 uv 解析带 PEP 723 内联依赖元数据的脚本
+script = "uv"

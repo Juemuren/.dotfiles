@@ -9,7 +9,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-import matplotlib.pyplot as plt  # ty: ignore[unresolved-import]
+import matplotlib.pyplot as plt
 
 # YYYY-MM-DDTHH:MM:SS+08:00
 COMMAND = [
