@@ -46,7 +46,7 @@ bootstrap: windows::bootstrap
 bootstrap: unix::bootstrap
 
 preview:
-    mise dot diff | awk -f diff.awk | delta
+    mise dot diff | just dotfiles::filter | delta
 
 deploy:
     mise dot apply --prune --force --yes
