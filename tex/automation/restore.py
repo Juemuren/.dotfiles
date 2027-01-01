@@ -8,6 +8,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.tlmgr import tlmgr_command
+
 
 def build_parser() -> argparse.ArgumentParser:
     program = Path(sys.argv[0]).name
@@ -33,7 +37,7 @@ def install_packages(packages_file: Path) -> int:
     if not packages:
         return 0
     result = subprocess.run(
-        ["tlmgr", "install", *packages],
+        tlmgr_command("install", *packages),
         check=False,
     )
     if result.returncode != 0:
