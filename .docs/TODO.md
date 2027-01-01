@@ -2,17 +2,11 @@
 
 ## Agent Skills
 
-- [ ] `convert-video-with-ffmpeg`：将 MP4 视频转为 WebP，以便在 GitHub 等网站的 README 中展示；需要补充个人审美要求。
-- [ ] `build-documents-with-pandoc`：使用 Pandoc 将 Markdown 转为 PDF，并提供模板。
+- [ ] 名字没想好（防止回归）：对于所有的错误，修复后都优先尝试通过类型系统得到形式化验证，其次进行静态检查，最后才是添加测试。
+- [ ] 名字没想好（重构感知）：当实现一个功能会破坏另外一个功能的时候，进行重构
+- [x] `convert-video-with-ffmpeg`：将 MP4 视频转为 WebP，以便在 GitHub 等网站的 README 中展示；需要补充个人审美要求。
+- [x] `build-documents-with-pandoc`：使用 Pandoc 将 Markdown 转为 PDF，并提供模板。
 - [ ] `organize-ebook-pdf`：需要明确验收要求，有待筛选更精简的工具集。
-
-### 设计备注：build-documents-with-pandoc
-
-PDF 生成路径的优先顺序：
-
-1. Typst。
-2. LaTeX（tectonic / xelatex）。
-3. HTML（weasyprint / headless chrome）。
 
 ### 设计备注：organize-ebook-pdf
 

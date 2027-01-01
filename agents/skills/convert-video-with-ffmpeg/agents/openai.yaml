@@ -1,4 +1,4 @@
 interface:
-  display_name: "使用 ffmpeg 转换媒体"
-  short_description: "将视频转换为适合在 Markdown 中展示的动画 WebP"
+  display_name: "使用 ffmpeg 转换视频"
+  short_description: "将视频转换为适合在网页中展示的动画"
   default_prompt: "使用 $convert-video-with-ffmpeg 将这些视频转换为适合在网页中展示的动画。"
