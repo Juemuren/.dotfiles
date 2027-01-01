@@ -1,0 +1,4 @@
+interface:
+  display_name: "整理电子书 PDF"
+  short_description: "清理扫描版电子书：删页、生成统一封面、补全目录、OCR 与元数据"
+  default_prompt: "使用 $organize-ebook-pdf 整理这个电子书 PDF。"
