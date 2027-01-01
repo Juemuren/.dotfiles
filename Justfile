@@ -45,8 +45,8 @@ bootstrap: windows::bootstrap
 [unix]
 bootstrap: unix::bootstrap
 
-preview:
-    mise dot diff | just dotfiles::filter | delta
+preview viewer="delta":
+    just dotfiles::preview "{{ viewer }}"
 
 deploy:
     mise dot apply --prune --force --yes
