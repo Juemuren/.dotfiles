@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -11,23 +12,56 @@ import tempfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-SKIP_PREFIXES = ("dotfile differs: ", "  content differs: ")
+HUNK_HEADER_PATTERN = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
 def filter_lines(lines: Iterable[str]) -> Iterator[str]:
-    in_hunk = False
-    for line in lines:
-        content = line.rstrip("\r\n")
-        if content.startswith(SKIP_PREFIXES):
+    line_list = list(lines)
+    index = 0
+    while index < len(line_list):
+        content = line_list[index].rstrip("\r\n")
+        if (
+            content.startswith("--- ")
+            and index + 1 < len(line_list)
+            and line_list[index + 1].startswith("+++ ")
+        ):
+            yield line_list[index]
+            yield line_list[index + 1]
+            index += 2
             continue
-        if content.startswith('--- "'):
-            in_hunk = False
-        elif content.startswith("@@ "):
-            in_hunk = True
-        elif content == "" and in_hunk:
-            yield " \n"
+
+        match = HUNK_HEADER_PATTERN.match(content)
+        if match is None:
+            index += 1
             continue
-        yield line
+
+        old_remaining = int(match.group(2) or 1)
+        new_remaining = int(match.group(4) or 1)
+        yield line_list[index]
+        index += 1
+
+        while index < len(line_list) and (old_remaining > 0 or new_remaining > 0):
+            line = line_list[index]
+            content = line.rstrip("\r\n")
+            if content.startswith("\\"):
+                yield line
+            elif content == "":
+                yield " \n"
+                old_remaining -= 1
+                new_remaining -= 1
+            elif content.startswith("-"):
+                yield line
+                old_remaining -= 1
+            elif content.startswith("+"):
+                yield line
+                new_remaining -= 1
+            elif content.startswith(" "):
+                yield line
+                old_remaining -= 1
+                new_remaining -= 1
+            else:
+                break
+            index += 1
 
 
 def render_diff(root: Path) -> str:
