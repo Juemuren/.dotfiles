@@ -9,14 +9,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from pathlib import Path
 
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
-def filter_lines(lines: Iterable[str]) -> Iterator[str]:
+def filter_diff(lines: Iterable[str]) -> tuple[str, list[str]]:
     line_list = list(lines)
+    kept: list[str] = []
+    metadata: list[str] = []
     index = 0
     while index < len(line_list):
         content = line_list[index].rstrip("\r\n")
@@ -25,46 +27,50 @@ def filter_lines(lines: Iterable[str]) -> Iterator[str]:
             and index + 1 < len(line_list)
             and line_list[index + 1].startswith("+++ ")
         ):
-            yield line_list[index]
-            yield line_list[index + 1]
+            kept.append(line_list[index])
+            kept.append(line_list[index + 1])
             index += 2
             continue
 
         match = HUNK_HEADER_PATTERN.match(content)
         if match is None:
+            if content.strip():
+                metadata.append(content)
             index += 1
             continue
 
         old_remaining = int(match.group(2) or 1)
         new_remaining = int(match.group(4) or 1)
-        yield line_list[index]
+        kept.append(line_list[index])
         index += 1
 
         while index < len(line_list) and (old_remaining > 0 or new_remaining > 0):
             line = line_list[index]
             content = line.rstrip("\r\n")
             if content.startswith("\\"):
-                yield line
+                kept.append(line)
             elif content == "":
-                yield " \n"
+                kept.append(" \n")
                 old_remaining -= 1
                 new_remaining -= 1
             elif content.startswith("-"):
-                yield line
+                kept.append(line)
                 old_remaining -= 1
             elif content.startswith("+"):
-                yield line
+                kept.append(line)
                 new_remaining -= 1
             elif content.startswith(" "):
-                yield line
+                kept.append(line)
                 old_remaining -= 1
                 new_remaining -= 1
             else:
                 break
             index += 1
 
+    return "".join(kept), metadata
 
-def render_diff(root: Path) -> str:
+
+def render_diff(root: Path) -> tuple[str, list[str]]:
     result = subprocess.run(
         ["mise", "dot", "diff"],
         cwd=root,
@@ -78,7 +84,7 @@ def render_diff(root: Path) -> str:
             f"mise dot diff failed with exit code {result.returncode}."
         )
         raise RuntimeError(message)
-    return "".join(filter_lines(result.stdout.splitlines(keepends=True)))
+    return filter_diff(result.stdout.splitlines(keepends=True))
 
 
 def preview_with_delta(text: str, root: Path) -> int:
@@ -143,7 +149,9 @@ def main() -> int:
     args = parser.parse_args()
     root = args.root.resolve()
     try:
-        diff = render_diff(root)
+        diff, metadata = render_diff(root)
+        if metadata:
+            print("\n".join(metadata), file=sys.stderr)
         if not diff.strip():
             return 0
         if args.viewer == "code":
