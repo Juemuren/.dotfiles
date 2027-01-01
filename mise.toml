@@ -1,6 +1,14 @@
 [tools]
+dprint = "latest"
+gitleaks = "latest"
 jq = "latest"
 just = "latest"
+lefthook = "latest"
+ruff = "latest"
+rumdl = "latest"
+shellcheck = "latest"
+shfmt = "latest"
+ty = "latest"
 
 [tasks.bootstrap]
 run = "just bootstrap"
