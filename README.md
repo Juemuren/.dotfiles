@@ -61,11 +61,11 @@ Agents 包含以下 Skill
 - [benchmark-with-hyperfine](agents/skills/benchmark-with-hyperfine)
 - [build-documents-with-pandoc](agents/skills/build-documents-with-pandoc)
 - [capture-tool-problems](agents/skills/capture-tool-problems)
+- [convert-video-with-ffmpeg](agents/skills/convert-video-with-ffmpeg)
 - [data-wrangling](agents/skills/data-wrangling)
 - [develop-automation-scripts](agents/skills/develop-automation-scripts)
 - [discuss-before-edit](agents/skills/discuss-before-edit)
-- [process-pdf](agents/skills/process-pdf)
-- [transform-media-with-ffmpeg](agents/skills/transform-media-with-ffmpeg)
+- [organize-ebook-pdf](agents/skills/organize-ebook-pdf)
 <!-- AGENT-SKILL:END -->
 
 Pwsh 包含以下 Module
