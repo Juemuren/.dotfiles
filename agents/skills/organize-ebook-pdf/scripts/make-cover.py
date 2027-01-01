@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from html import escape
 from pathlib import Path
 
@@ -109,11 +110,27 @@ def metadata(path: Path) -> dict[str, str]:
 
 
 def page_size(path: Path) -> tuple[float, float]:
-    info = run(["pdfinfo", "-enc", "UTF-8", "-f", "1", "-l", "1", str(path)])
-    match = PAGE_SIZE_RE.search(info)
-    if not match:
+    info = run(["pdfinfo", "-enc", "UTF-8", str(path)])
+    pages_match = re.search(r"^Pages:\s+(\d+)", info, flags=re.MULTILINE)
+    sizes = PAGE_SIZE_RE.findall(info)
+    if pages_match and int(pages_match.group(1)) > 1:
+        all_info = run(
+            [
+                "pdfinfo",
+                "-enc",
+                "UTF-8",
+                "-f",
+                "1",
+                "-l",
+                pages_match.group(1),
+                str(path),
+            ]
+        )
+        sizes = PAGE_SIZE_RE.findall(all_info) or sizes
+    if not sizes:
         raise SystemExit(f"cannot read page size from {path}")
-    return float(match.group(1)), float(match.group(2))
+    (width, height), _ = Counter(sizes).most_common(1)[0]
+    return float(width), float(height)
 
 
 def parse_page_size(text: str) -> tuple[float, float]:

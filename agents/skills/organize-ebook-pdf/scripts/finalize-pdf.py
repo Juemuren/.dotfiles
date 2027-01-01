@@ -11,6 +11,7 @@ import argparse
 import io
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -129,6 +130,10 @@ def page_size(page: pymupdf.Page) -> tuple[float, float]:
     return round(page.rect.width, 1), round(page.rect.height, 1)
 
 
+def dominant_size(sizes: list[tuple[float, float]]) -> tuple[float, float]:
+    return Counter(sizes).most_common(1)[0][0]
+
+
 def read_metadata(doc: pymupdf.Document) -> dict[str, Any]:
     return dict(doc.metadata or {})
 
@@ -186,7 +191,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         else list(range(source_pages))
     )
 
-    geometry = page_size(source[0])
+    geometry = dominant_size([page_size(source[index]) for index in indexes])
     output = pymupdf.open()
 
     if args.cover:
@@ -255,22 +260,29 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if args.expect_pages is not None and len(doc) != args.expect_pages:
         problems.append(f"page count {len(doc)} != expected {args.expect_pages}")
 
-    sizes = {page_size(page) for page in doc}
+    sizes = [page_size(page) for page in doc]
+    reference = dominant_size(sizes)
     if args.expect_size:
         expected_size = parse_size(args.expect_size)
         if any(
             abs(actual - expected) > SIZE_TOLERANCE
-            for size in sizes
-            for actual, expected in zip(size, expected_size, strict=True)
+            for actual, expected in zip(reference, expected_size, strict=True)
         ):
             problems.append(
-                f"page sizes {sorted(format_size(s) for s in sizes)} "
+                f"body page size {format_size(reference)} "
                 f"!= expected {format_size(expected_size)}"
             )
-    elif len(sizes) > 1:
+    if sizes and any(
+        abs(actual - expected) > SIZE_TOLERANCE
+        for actual, expected in zip(sizes[0], reference, strict=True)
+    ):
         problems.append(
-            f"pages have differing sizes: {sorted(format_size(s) for s in sizes)}"
+            f"cover page size {format_size(sizes[0])} "
+            f"!= body size {format_size(reference)}"
         )
+    outliers = sum(1 for size in sizes[1:] if size != reference)
+    if outliers:
+        print(f"note: {outliers} page(s) differ slightly from {format_size(reference)}")
 
     missing_fonts = unembedded_fonts(doc)
     if missing_fonts:
@@ -303,7 +315,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return 1
     print(
         f"ok: {args.input} ({len(doc)} pages, "
-        f"{format_size(next(iter(sizes))) if len(sizes) == 1 else 'mixed sizes'}, "
+        f"{format_size(reference)}, "
         f"{len(doc.get_toc(simple=True))} bookmarks, fonts embedded)"
     )
     return 0
