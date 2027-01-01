@@ -33,10 +33,13 @@ pre-commit:
         TY_UV: scripts
       run: ruff check -- {staged_files} && ty check -- {staged_files}
 
+    - name: markdown-lint
+      glob: "**/*.md"
+      run: rumdl check -- {staged_files}
+
     - name: dprint-check
       glob:
         - "**/*.json"
         - "**/*.jsonc"
-        - "**/*.md"
         - "**/*.toml"
       run: dprint check --allow-no-files {staged_files}

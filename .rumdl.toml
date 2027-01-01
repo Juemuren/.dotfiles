@@ -1,0 +1,19 @@
+[global]
+disable = [
+  "line-length",
+  "no-space-in-code",
+  "first-line-heading",
+]
+extend-enable = [
+  "fenced-code-language",
+  "link-fragments",
+  "existing-relative-links",
+  "table-format",
+  "mojibake",
+  "invisible-characters",
+  "cjk-spacing",
+  "link-confusables",
+]
+
+[ul-style]
+style = "dash"

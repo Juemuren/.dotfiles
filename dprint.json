@@ -2,18 +2,15 @@
   "json": {
     "trailingCommas": "never"
   },
-  "markdown": {},
   "toml": {},
   "excludes": [
     "wt/settings.json",
     "scoop/config.json",
     "pi/*/settings.json",
-    "starship/starship.toml",
-    "README.md"
+    "starship/starship.toml"
   ],
   "plugins": [
     "https://plugins.dprint.dev/json-0.21.3.wasm",
-    "https://plugins.dprint.dev/markdown-0.22.1.wasm",
     "https://plugins.dprint.dev/toml-0.7.0.wasm"
   ]
 }

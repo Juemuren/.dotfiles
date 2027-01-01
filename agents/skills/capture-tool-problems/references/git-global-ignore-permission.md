@@ -33,7 +33,7 @@ git config --global core.excludesFile ""
 
 将 Git 的 `core.excludesFile` 设置为空，可以禁止 Git 使用全局 ignore 文件，这样 `git status` 就不会尝试访问 `~/.config/git/ignore`。
 
-参考：https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreexcludesFile
+参考：<https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreexcludesFile>
 
 #### 修复适用情况
 
@@ -53,7 +53,7 @@ git config --global core.excludesFile ""
 
 Codex 提供的 `/sandbox-add-read-dir` 命令用于给 Windows Codex 沙箱增加某个目录的读取权限。
 
-参考：https://learn.chatgpt.com/docs/windows/windows-sandbox#grant-sandbox-read-access
+参考：<https://learn.chatgpt.com/docs/windows/windows-sandbox#grant-sandbox-read-access>
 
 #### 修复适用情况
 
@@ -85,8 +85,8 @@ extends = ":workspace"
 
 参考：
 
-- https://learn.chatgpt.com/docs/permissions#filesystem-permissions
-- https://learn.chatgpt.com/docs/permissions#migrate-from-older-sandbox-settings
+- <https://learn.chatgpt.com/docs/permissions#filesystem-permissions>
+- <https://learn.chatgpt.com/docs/permissions#migrate-from-older-sandbox-settings>
 
 #### 修复适用情况
 

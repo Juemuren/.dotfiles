@@ -10,7 +10,7 @@ Import-Module ScriptRunner
 
 加载后即可使用 `runs`（`Invoke-LocalScript` 的别名）[运行脚本](#运行脚本)。
 
-执行 `Set-ScriptRunner` 后，还可使用 [脚本名 Tab 补全](#脚本名-tab-补全)和 [fzf 脚本选择器](#fzf-脚本选择器)。
+执行 `Set-ScriptRunner` 后，还可使用 [脚本名 Tab 补全](#脚本名-tab-补全) 和 [fzf 脚本选择器](#fzf-脚本选择器)。
 
 ## 运行脚本
 

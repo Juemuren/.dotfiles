@@ -42,7 +42,7 @@ def visible_directories(path: Path) -> list[Path]:
 
 def generate_directories(root: Path, relative: Path) -> str:
     return "\n".join(
-        f"* [{entry.name}]({entry.relative_to(root).as_posix()})"
+        f"- [{entry.name}]({entry.relative_to(root).as_posix()})"
         for entry in visible_directories(root / relative)
     )
 
