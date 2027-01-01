@@ -1,4 +1,4 @@
 set default-list := true
 
 update:
-    ./update.sh "{{ justfile_directory() }}"
+    python ./update.py "{{ justfile_directory() }}"
