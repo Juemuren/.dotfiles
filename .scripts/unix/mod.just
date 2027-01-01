@@ -3,20 +3,20 @@ set default-list := true
 bootstrap: restore-bootstrap
 
 restore-bootstrap:
-    '{{ source_directory() }}/run-selected.sh' \
+    python '{{ justfile_directory() }}/.scripts/helper/run-selected.py' \
         restore \
-        "${RESTORE_MODULES-}" \
-        '{{ justfile_directory() }}/.scripts/helper' \
-        true
+        --selected "${RESTORE_MODULES-}" \
+        --modules-file '{{ source_directory() }}/modules.json' \
+        --bootstrap
 
 restore-selected $MODULES="":
-    '{{ source_directory() }}/run-selected.sh' \
+    python '{{ justfile_directory() }}/.scripts/helper/run-selected.py' \
         restore \
-        "$MODULES" \
-        '{{ justfile_directory() }}/.scripts/helper'
+        --selected "$MODULES" \
+        --modules-file '{{ source_directory() }}/modules.json'
 
 record-selected $MODULES="":
-    '{{ source_directory() }}/run-selected.sh' \
+    python '{{ justfile_directory() }}/.scripts/helper/run-selected.py' \
         record \
-        "$MODULES" \
-        '{{ justfile_directory() }}/.scripts/helper'
+        --selected "$MODULES" \
+        --modules-file '{{ source_directory() }}/modules.json'
