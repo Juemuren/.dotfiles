@@ -1,0 +1,4 @@
+interface:
+  display_name: "使用 Pandoc 生成文档"
+  short_description: "使用 Pandoc 将 Markdown 转为 PDF，并复用模板与中文排版设置"
+  default_prompt: "使用 $build-documents-with-pandoc 将这些 Markdown 文档转为 PDF。"
