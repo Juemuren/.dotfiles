@@ -10,10 +10,12 @@ description: 使用 Pandoc 将 Markdown 转为排版良好的 PDF，并提供可
 按以下优先顺序选择引擎，并尊重用户指定或项目已有配置：
 
 - **Typst**（默认，优先级最高）：`--pdf-engine=typst`。本机已装 typst（验证环境 pandoc 3.15 / typst 0.15.1），开箱可用、速度快、中文与代码块支持好。
-- **LaTeX**（`tectonic` / `xelatex`）：需要更成熟的排版能力时使用。
-  - `xelatex` 走 tinytex；Pandoc 默认模板依赖 `colortbl.sty` 等宏包，缺失时用 `tlmgr install colortbl` 补齐，否则报 `File 'colortbl.sty' not found`。中文需显式指定 `-V CJKmainfont="SimSun"`。
-  - `tectonic` 首次运行需要联网下载宏包，耗时较长。
-- **HTML**（`weasyprint` / headless chrome）：只在需要 CSS 主导的版式或从网页导出时使用。weasyprint 会忽略不支持的 CSS 并打印警告，属正常现象。
+- **LaTeX**（`tectonic` / `xelatex`）：需要更成熟的排版能力时使用，优先 `tectonic`。
+  - `tectonic`：自包含、按需下载宏包，首次运行需要联网、耗时较长。中文需显式指定 `-V CJKmainfont="SimSun"`。
+  - `xelatex`：作为本地回退，走 tinytex，本地编译较快；Pandoc 默认模板依赖 `colortbl.sty` 等宏包，缺失时用 `tlmgr install colortbl` 补齐，否则报 `File 'colortbl.sty' not found`。
+- **HTML**（`<chrome|msedge> --headless` / `weasyprint`）：只在需要 CSS 主导的版式或从网页导出时使用，优先 `<chrome|msedge> --headless`。
+  - `<chrome|msedge> --headless` 不是 Pandoc 内置 PDF 引擎，需先 `pandoc -s -t html5` 生成 HTML，再用 `<chrome|msedge> --headless --print-to-pdf=...` 转换。
+  - `weasyprint` 可直接作为 `--pdf-engine=weasyprint`，但支持面较窄，会忽略不支持的 CSS 并打印警告，属正常现象。
 
 注意不同引擎的 `-V` 变量名不同（如 Typst 用 `mainfont` / `margin`，LaTeX 用 `CJKmainfont` / `geometry`），不要把 Typst 的写法直接套到 LaTeX。
 
