@@ -7,11 +7,13 @@ approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 allow_login_shell = false
 
+file_opener = "vscode"
+
 [features]
 network_proxy = true
 mentions_v2 = false
 daemon_auto_start = false
-tui_workspace = false
+tui_workspace = true
 
 [windows]
 sandbox = "elevated"
