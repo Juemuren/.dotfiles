@@ -1,5 +1,6 @@
 #Requires -Version 7.0
 #Requires -Modules Microsoft.WinGet.Client
+
 <#
 .SYNOPSIS
 Select available WinGet updates with fzf and upgrade the selected packages.

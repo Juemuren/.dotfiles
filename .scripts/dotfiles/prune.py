@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -229,14 +230,28 @@ def remove_link(path: Path) -> None:
         os.unlink(path)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def build_parser() -> argparse.ArgumentParser:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program} ../..",
+        f"{program} ../.. --dry-run",
+    )
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("root", type=Path, help="Dotfiles repository root")
     parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print stale symlinks without removing them",
     )
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
     args = parser.parse_args()
 
     root = args.root.resolve()

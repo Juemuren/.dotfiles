@@ -1,9 +1,16 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
 Install missing WSL distributions listed in a text file.
 .DESCRIPTION
 Each nonempty, non-comment line names an installable WSL distribution.
+
+.PARAMETER Source
+Text file listing the WSL distributions to install.
+
+.EXAMPLE
+restore.ps1 -Source distributions.txt
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -13,7 +20,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$installed = @(& "$PSScriptRoot/helper/registered-distributions.ps1")
+. "$PSScriptRoot/helper/registered-distributions.ps1"
+$installed = @(Get-RegisteredDistribution)
 $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $requested = @(
     Get-Content -LiteralPath $Source -Encoding UTF8 |

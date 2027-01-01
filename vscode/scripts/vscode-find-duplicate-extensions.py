@@ -31,8 +31,14 @@ def find_duplicates(extensions_path: Path) -> list[list[str]]:
 
 
 def main() -> int:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program}",
+        f"{program} ~/.vscode/extensions",
+    )
     parser = argparse.ArgumentParser(
-        description="List duplicate VS Code extension directories without modifying them.",
+        description=__doc__,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(

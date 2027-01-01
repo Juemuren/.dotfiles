@@ -1,7 +1,13 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
 Install the base Visual Studio Build Tools product without additional components.
+
+.DESCRIPTION
+Uses winget to install the base Build Tools product when it is not already
+installed. Existing installations keep their current directory.
+
 .PARAMETER InstallPath
 Installation directory for a new installation. Existing installations keep their current directory.
 .EXAMPLE

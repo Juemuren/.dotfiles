@@ -3,10 +3,12 @@
 # requires-python = ">=3.13"
 # dependencies = ["matplotlib>=3.10,<4"]
 # ///
+"""Plot code statistics by language from the Git working tree."""
 
 import argparse
 import json
 import subprocess
+import sys
 from collections import Counter
 from collections.abc import Collection
 from operator import itemgetter
@@ -48,9 +50,18 @@ class LanguageStats(TypedDict):
 
 
 def parse_args() -> Args:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program}",
+        f"{program} --metric bytes --chart bar --output stats.png",
+        f"{program} --include-lang Python --exclude-dir tests",
+    )
     parser = argparse.ArgumentParser(
         description="Plot code statistics by language from the Git working tree.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        epilog="Examples:\n"
+        + "\n".join(f"  {example}" for example in examples)
+        + "\n\nAll include filters must match. Any exclude filter takes precedence.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--metric",
@@ -84,9 +95,6 @@ def parse_args() -> Args:
                 default=[],
                 help=f"{action.capitalize()} {description}",
             )
-    parser.epilog = (
-        "All include filters must match. Any exclude filter takes precedence."
-    )
     args = Args()
     parser.parse_args(namespace=args)
     return args

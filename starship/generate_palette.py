@@ -1,9 +1,11 @@
+#!/usr/bin/env python3
 """Generate Catppuccin Mocha prompt colors by varying base lightness."""
 
 import argparse
 import colorsys
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 MODULES = ("os", "dir", "git", "tech", "env", "cmd", "time")
 BASE_HUE = 240
@@ -42,8 +44,15 @@ class Args(argparse.Namespace):
 
 
 def parse_args() -> Args:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program}",
+        f"{program} --toml --suffix fg",
+        f"{program} 30 18 --modules os dir git",
+    )
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(

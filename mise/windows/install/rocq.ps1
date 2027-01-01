@@ -1,3 +1,16 @@
+#Requires -Version 7.0
+
+<#
+.SYNOPSIS
+Extracts the Rocq installer into the mise tool install directory.
+
+.DESCRIPTION
+Finds the downloaded Rocq installer, extracts it with 7-Zip, and writes
+bin/coq_environment.txt for the Coq and OCaml tool paths.
+
+.EXAMPLE
+rocq.ps1
+#>
 $ErrorActionPreference = 'Stop'
 
 $installPath = $env:MISE_TOOL_INSTALL_PATH

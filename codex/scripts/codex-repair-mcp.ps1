@@ -1,7 +1,13 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
 Refresh Codex desktop paths for node_repl, cua_repl and notify after a Store update.
+
+.DESCRIPTION
+Updates outdated OpenAI.Codex package paths in the Codex config and plugin
+files after a Store update, creating a timestamped backup before each change.
+
 .EXAMPLE
 .\codex-repair-mcp.ps1 -WhatIf
 #>

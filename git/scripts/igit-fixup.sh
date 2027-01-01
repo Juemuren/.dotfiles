@@ -1,9 +1,40 @@
-#!/usr/bin/env sh
+#!/bin/sh
+# Create a fixup commit for a selected commit and autosquash it interactively.
 
-set -euo pipefail
+set -eu
+
+program=$(basename "$0")
+
+usage() {
+    cat << EOF
+Usage: $program [OPTIONS]
+
+Select a commit with fzf, create a fixup commit for staged changes, and autosquash it with an interactive rebase.
+
+Options:
+    -h, --help    Show this help
+
+Examples:
+    $program
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
 
 if git diff --cached --quiet; then
-    echo "No staged changes."
+    echo "No staged changes." >&2
     exit 1
 fi
 

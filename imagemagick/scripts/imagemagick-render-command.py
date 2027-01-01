@@ -27,8 +27,14 @@ class Args(argparse.Namespace):
 
 
 def parse_args() -> Args:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program} -o out.png -- echo hello",
+        f"{program} --show-exit-code -- git status",
+    )
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(

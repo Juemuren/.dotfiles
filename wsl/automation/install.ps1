@@ -1,7 +1,15 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
 Install WSL itself; choose and initialize a distribution separately.
+
+.DESCRIPTION
+Checks whether WSL is already available and installs it without a Linux
+distribution when missing.
+
+.EXAMPLE
+install.ps1 -WhatIf
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param()

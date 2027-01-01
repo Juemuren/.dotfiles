@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Delete images that do not match the specified resolution."""
 
 import argparse
 import re
@@ -17,8 +18,14 @@ class Args(argparse.Namespace):
 
 
 def parse_args() -> Args:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program} 1280x720 images",
+        f"{program} 1920x1080 . --pattern '*.jpg' --dry-run",
+    )
     parser = argparse.ArgumentParser(
-        description="Delete images that do not match the specified resolution.",
+        description=__doc__,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(

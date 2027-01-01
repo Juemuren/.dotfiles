@@ -1,4 +1,19 @@
 #Requires -Version 7.0
+
+<#
+.SYNOPSIS
+Adds Scoop buckets recorded in a JSON file.
+
+.DESCRIPTION
+Reads bucket names and sources from Source and adds any that are not already
+configured.
+
+.PARAMETER Source
+JSON file listing the buckets to add.
+
+.EXAMPLE
+restore/buckets.ps1 -Source ../buckets.json
+#>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
     'PSAvoidUsingPositionalParameters',
     '',

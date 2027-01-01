@@ -1,9 +1,12 @@
 ﻿#Requires -Version 7.0
+
 <#
 .SYNOPSIS
 查找应用中未声明为 Scoop shim 的可执行文件。
 .DESCRIPTION
 查找应用安装目录下的所有 exe 文件，并与 Scoop 的清单文件进行对比。
+.PARAMETER AppName
+要检查的 Scoop 应用名称。
 .PARAMETER Pattern
 对两组名称应用的正则表达式，在转为小写后、排序比较前进行替换。
 .PARAMETER Replacement

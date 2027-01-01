@@ -1,4 +1,5 @@
 #!/bin/sh
+# Find the largest files by line count in a directory.
 
 set -eu
 
@@ -6,9 +7,13 @@ number=${TOP_LINES_NUMBER:-10}
 directory=.
 extensions=
 
+program=$(basename "$0")
+
 usage() {
-    cat <<EOF
-Usage: top-lines [OPTIONS] [DIRECTORY]
+    cat << EOF
+Usage: $program [OPTIONS] [DIRECTORY]
+
+Find the largest files by line count.
 
 Arguments:
     DIRECTORY             Directory to search (default: $directory)
@@ -19,50 +24,50 @@ Options:
     -h, --help            Show this help
 
 Examples:
-    top-lines
-    top-lines src
-    top-lines -e ts,tsx src
-    top-lines -e rs -n 20 .
-    top-lines --ext md --number 5 docs
+    $program
+    $program src
+    $program -e ts,tsx src
+    $program -e rs -n 20 .
+    $program --ext md --number 5 docs
 EOF
 }
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
-    -e | --ext)
-        [ "$#" -ge 2 ] || {
-            echo "Missing extension" >&2; exit 1
-        }
-        extensions=$2
-        shift 2
-        ;;
-    -n | --number)
-        [ "$#" -ge 2 ] || {
-            echo "Missing number" >&2; exit 1
-        }
-        number=$2
-        shift 2
-        ;;
-    -h | --help)
-        usage
-        exit 0
-        ;;
-    -*)
-        echo "Unknown option: $1" >&2
-        exit 1
-        ;;
-    *)
-        directory=$1
-        shift
-        ;;
+        -e | --ext)
+            [ "$#" -ge 2 ] || {
+                echo "Missing extension" >&2; exit 1
+            }
+            extensions=$2
+            shift 2
+            ;;
+        -n | --number)
+            [ "$#" -ge 2 ] || {
+                echo "Missing number" >&2; exit 1
+            }
+            number=$2
+            shift 2
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "Unknown option: $1" >&2
+            exit 1
+            ;;
+        *)
+            directory=$1
+            shift
+            ;;
     esac
 done
 
 case "$number" in
-'' | *[!0-9]* | 0)
-    echo "Invalid number: $number" >&2
-    exit 1
-    ;;
+    '' | *[!0-9]* | 0)
+        echo "Invalid number: $number" >&2
+        exit 1
+        ;;
 esac
 
 set -- "$directory" --type f

@@ -1,4 +1,37 @@
 #!/bin/sh
+# Select and run an npm script from package.json through fzf.
+
+set -eu
+
+program=$(basename "$0")
+
+usage() {
+    cat << EOF
+Usage: $program [OPTIONS]
+
+List npm scripts from package.json with fzf and run the selected one.
+
+Options:
+    -h, --help    Show this help
+
+Examples:
+    $program
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
 
 SCRIPTS='.scripts // {} | to_entries[] | .key + "\t" + .value + "\u0000"'
 

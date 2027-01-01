@@ -1,5 +1,19 @@
 #Requires -Version 7.0
 
+<#
+.SYNOPSIS
+Removes deployed dotfile links and junctions from the repository.
+
+.DESCRIPTION
+Reads applied targets from mise and unapplies regular links while deleting
+Windows junctions directly.
+
+.PARAMETER DotfilesRoot
+Path to the dotfiles repository root.
+
+.EXAMPLE
+undeploy.ps1 -DotfilesRoot C:\Users\me\.dotfiles
+#>
 param([Parameter(Mandatory)][string]$DotfilesRoot)
 
 $ErrorActionPreference = 'Stop'

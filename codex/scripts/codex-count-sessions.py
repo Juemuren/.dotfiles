@@ -27,12 +27,19 @@ COUNT_FIELDS = ["date", "sessions"]
 
 
 def build_parser() -> argparse.ArgumentParser:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program}",
+        f"{program} --from 2026-01-01 --to 2026-01-31 --fill",
+        f"{program} --format csv",
+    )
     parser = argparse.ArgumentParser(
         description=(
             "Count Codex sessions per day from ~/.codex/sessions rollouts. "
             "The day is taken from the local start time in the rollout filename."
         ),
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "paths",

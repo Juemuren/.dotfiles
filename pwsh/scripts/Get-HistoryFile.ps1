@@ -5,6 +5,9 @@
 .SYNOPSIS
 Reads the history file configured in PSReadLine for the current session.
 
+.DESCRIPTION
+Outputs the contents of the history file path configured in PSReadLine.
+
 .EXAMPLE
 Get-HistoryFile.ps1
 #>

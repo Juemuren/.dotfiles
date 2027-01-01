@@ -1,11 +1,20 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
 Install Scoop for the current user; leave an existing installation in place.
+
+.DESCRIPTION
+Runs the Scoop installer when Scoop is not already available, installing to
+ScoopDir. Defaults to SCOOP_ROOT when set, otherwise ~/scoop.
+
 .PARAMETER ScoopDir
 Installation directory.
 Defaults to ~/scoop.
 if set SCOOP_ROOT, defaults to SCOOP_ROOT.
+
+.EXAMPLE
+install.ps1 -ScoopDir D:\Scoop
 #>
 param(
     [string]$ScoopDir = $(

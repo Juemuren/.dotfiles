@@ -3,9 +3,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["matplotlib>=3.10,<4"]
 # ///
+"""Plot Git commit counts by hour."""
 
 import argparse
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -27,7 +29,16 @@ FIGURE_SIZE = (12, 5)
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Plot Git commit counts by hour.")
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program}",
+        f"{program} --png commit-hours.png",
+    )
+    parser = argparse.ArgumentParser(
+        description="Plot Git commit counts by hour.",
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument(
         "--png",
         type=Path,

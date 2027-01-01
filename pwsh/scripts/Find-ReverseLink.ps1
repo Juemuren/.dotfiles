@@ -4,6 +4,10 @@
 .SYNOPSIS
 Finds links in a source directory that point to a target file.
 
+.DESCRIPTION
+Searches a source directory recursively for links whose resolved target
+matches the given target file and outputs their full paths.
+
 .PARAMETER Target
 Target file, relative to the current directory or absolute.
 

@@ -11,6 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.logo import convert_logo
+
 
 def expand_range(spec: str) -> list[int]:
     if re.fullmatch(r"[0-9]+", spec):
@@ -52,8 +56,14 @@ class Args:
 
 
 def parse_args() -> Args:
+    program = Path(sys.argv[0]).name
+    examples = (
+        f"{program} logo.png out",
+        f"{program} logo.png out --contrast 2:6:2 --preview none",
+    )
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog="Examples:\n" + "\n".join(f"  {example}" for example in examples),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
@@ -212,13 +222,9 @@ def create_candidate(
 
 
 def preview_candidate(output: Path, preview: str) -> None:
-    converter = Path(__file__).with_name("imagemagick-convert-logo.py")
     for mode in ("braille", "block"):
         if preview in (mode, "both"):
-            subprocess.run(
-                [sys.executable, str(converter), mode, str(output), "-"],
-                check=True,
-            )
+            convert_logo(mode, output, None)
 
 
 def candidate_outputs(args: Args) -> Iterator[tuple[Path, tuple[int, int, int, int]]]:

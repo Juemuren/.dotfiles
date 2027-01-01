@@ -1,9 +1,18 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
 Add the Visual Studio Build Tools components declared in a .vsconfig file.
+
+.DESCRIPTION
+Runs the Visual Studio installer to modify the installed Build Tools product
+using the components declared in the given configuration file.
+
 .PARAMETER ConfigPath
 Path to the Visual Studio configuration file.
+
+.EXAMPLE
+restore.ps1 -ConfigPath .vsconfig
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
