@@ -39,4 +39,5 @@
 - `shebang` 之后写模块 `docstring`，一句话说明脚本用途
 - 取实际调用名使用 `Path(sys.argv[0]).name`，通过 `argparse` 生成帮助和示例
 - 共享代码放在模块内的子目录中（例如 `scripts/lib/`），作为包（包含 `__init__.py`）通过 `Path(__file__).resolve()` 定位后导入
+- 包内的 `__init__.py` 使用模块 `docstring` 一句话说明该包的用途
 - 写类型标注，由 `ruff check` / `ruff format` 进行静态检查和格式化，由 `ty check` 进行类型检查
