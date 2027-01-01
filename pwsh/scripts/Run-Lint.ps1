@@ -24,7 +24,7 @@ Run-Lint.ps1 .\test.ps1
 Run-Lint.ps1 -Path a.ps1, b.ps1
 
 .EXAMPLE
-fd -e ps1 -e psm1 | Run-Lint.ps1
+Get-ChildItem -Recurse -File -Include *.ps1, *.psm1 | Run-Lint.ps1
 
 .NOTES
 Exit codes:

@@ -4,11 +4,13 @@ gitleaks = "latest"
 jq = "latest"
 just = "latest"
 lefthook = "latest"
+python = "latest"
 ruff = "latest"
 rumdl = "latest"
 shellcheck = "latest"
 shfmt = "latest"
 ty = "latest"
+uv = "latest"
 
 [tasks.bootstrap]
 run = "just bootstrap"
