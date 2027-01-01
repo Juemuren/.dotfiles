@@ -9,7 +9,6 @@ prepended to, so the finished PDF never mixes page formats.
 from __future__ import annotations
 
 import argparse
-import datetime
 import locale
 import os
 import re
@@ -37,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Render a book cover from the skill's SVG template.",
         epilog=(
             f"Examples:\n"
-            f"  {program} --title '书名' --author '作者' --like book.pdf -o cover.pdf\n"
+            f"  {program} --title '书名' --author '作者' --year 2009 --like book.pdf -o cover.pdf\n"
             f"  {program} --title '书名' --page-size 420x595 -o cover.png\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -46,7 +45,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--title", help="book title; defaults to the --like file metadata"
     )
     parser.add_argument("--author", help="author; defaults to the --like file metadata")
-    parser.add_argument("--year", default=str(datetime.date.today().year))
+    parser.add_argument(
+        "--year", help="edition or publication year; omitted leaves the line blank"
+    )
     parser.add_argument(
         "--like",
         type=Path,
@@ -193,7 +194,7 @@ def main() -> int:
         "FONT": escape(args.font or find_font(), quote=True),
         "TITLE": escape(title),
         "AUTHOR": escape(author),
-        "YEAR": escape(args.year),
+        "YEAR": escape(args.year or ""),
     }
 
     output = args.output
