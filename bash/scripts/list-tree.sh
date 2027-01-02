@@ -1,5 +1,5 @@
 #!/bin/sh
-# Show a directory tree with eza, respecting git-ignore rules.
+# List a directory tree with eza, respecting git-ignore rules.
 
 set -eu
 
@@ -9,7 +9,7 @@ usage() {
     cat << EOF
 Usage: $program [OPTIONS] [DIRECTORY...]
 
-Show a directory tree with eza, respecting git-ignore rules.
+List a directory tree with eza, respecting git-ignore rules.
 
 Arguments:
     DIRECTORY...        Directories to display (default: .)

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Find the largest files by line count or byte size in a directory.
+# Rank the largest files by line count or byte size in a directory.
 
 set -eu
 
-number=${TOP_FILES_NUMBER:-10}
+number=${RANK_FILES_NUMBER:-10}
 directory=.
 extensions=
 metric=lines
@@ -14,7 +14,7 @@ usage() {
     cat << EOF
 Usage: $program [OPTIONS] [DIRECTORY]
 
-Find the largest files by line count or byte size.
+Rank the largest files by line count or byte size.
 
 Arguments:
     DIRECTORY             Directory to search (default: $directory)
