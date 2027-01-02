@@ -1,5 +1,5 @@
 #!/bin/sh
-# Create a fixup commit for a selected commit and autosquash it interactively.
+# Create a fixup commit for a given or selected commit and autosquash it.
 
 set -eu
 
@@ -7,17 +7,23 @@ program=$(basename "$0")
 
 usage() {
     cat << EOF
-Usage: $program [OPTIONS]
+Usage: $program [OPTIONS] [COMMIT]
 
-Select a commit with fzf, create a fixup commit for staged changes, and autosquash it with an interactive rebase.
+Create a fixup commit for staged changes targeting COMMIT, then autosquash it with an interactive rebase. When COMMIT is omitted, select it with fzf.
+
+Arguments:
+    COMMIT    Target commit; selected with fzf when omitted
 
 Options:
     -h, --help    Show this help
 
 Examples:
     $program
+    $program HEAD~2
 EOF
 }
+
+commit=''
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -25,12 +31,21 @@ while [ "$#" -gt 0 ]; do
             usage
             exit 0
             ;;
-        *)
+        -*)
             echo "Unknown argument: $1" >&2
             usage >&2
             exit 1
             ;;
+        *)
+            if [ -n "$commit" ]; then
+                echo "Unexpected argument: $1" >&2
+                usage >&2
+                exit 1
+            fi
+            commit=$1
+            ;;
     esac
+    shift
 done
 
 if git diff --cached --quiet; then
@@ -38,15 +53,17 @@ if git diff --cached --quiet; then
     exit 1
 fi
 
-commit=$(
-    git log --no-merges --format='%h %s' |
-        fzf --no-multi --accept-nth=1 \
-            --prompt='Fixup> ' \
-            --preview='git show --color=always {1}' \
-            --preview-window='right:60%'
-) || exit 0
+if [ -z "$commit" ]; then
+    commit=$(
+        git log --no-merges --format='%h %s' |
+            fzf --no-multi --accept-nth=1 \
+                --prompt='Fixup> ' \
+                --preview='git show --color=always {1}' \
+                --preview-window='right:60%'
+    ) || exit 0
 
-[ -n "$commit" ] || exit 0
+    [ -n "$commit" ] || exit 0
+fi
 
 if ! git cat-file -p "$commit" | sed '/^$/,$d' | grep '^parent '; then
     set -- --root
