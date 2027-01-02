@@ -14,6 +14,10 @@ rocq.ps1
 $ErrorActionPreference = 'Stop'
 
 $installPath = $env:MISE_TOOL_INSTALL_PATH
+if (-not $installPath) {
+    throw 'MISE_TOOL_INSTALL_PATH is not set.'
+}
+
 # mise places the downloaded installer under bin_path when bin_path is set, so
 # look for it anywhere below the install directory instead of only at its root.
 $installers = @(Get-ChildItem -LiteralPath $installPath -File -Recurse -Filter 'signed_Rocq-Platform-release-*-Windows*.exe')
