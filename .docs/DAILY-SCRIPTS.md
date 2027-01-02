@@ -30,5 +30,5 @@
 ## 命名规范
 
 - 除 `bash` / `pwsh` 模块外的所有非交互式日用脚本按 `<module>-<action>[-<object>].<ext>` 命名，交互式脚本按 `i<module>[-<action>].<ext>` 命名
-- `bash` 模块脚本，通用操作按 `<action>-<object>` 命名，工具包装脚本按 `<tool>-<action>` 命名，交互式工具包装脚本按 `i<tool>[-<action>].<ext>` 命名
-- `pwsh` 模块脚本，按 `<Verb>-<Noun>.ps1` 命名
+- `bash` 模块脚本按 `<action>-<object>.<ext>` 命名，交互式脚本按 `i<action>-<object>.<ext>` 命名
+- `pwsh` 模块脚本按 `<Verb>-<Noun>.ps1` 命名
