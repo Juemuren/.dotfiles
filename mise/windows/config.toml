@@ -57,6 +57,11 @@ version = "latest"
 postinstall = '''
 python -m pip install -r "{{config_root}}/.config/mise/conf.d/mise/windows/packages/python.txt"
 '''
+[tools.racket]
+version = "latest"
+postinstall = '''
+cat "{{config_root}}/.config/mise/conf.d/mise/windows/packages/racket.txt" | xargs raco pkg install --auto --batch --scope user --no-docs --skip-installed
+'''
 
 [settings]
 idiomatic_version_file_enable_tools = ["python", "node", "pnpm", "go"]
