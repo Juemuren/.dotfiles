@@ -14,17 +14,16 @@
 
 - 脚本用途写在顶部说明中，不能只通过文件名表达
 - 不要在代码和帮助文本中硬编码脚本名，需要显示脚本名时取实际调用名
-- 提供使用帮助，给出用法和示例；示例中的命令名同样取实际调用名
+- 提供使用帮助，给出用法和示例；示例中的命令名同样取实际调用名，无法展开变量的静态帮助文本例外
 - 成功返回 `0`，失败返回非 `0`，错误信息输出到标准错误
 - 通过 `just checks::<language>::lint` / `just checks::<language>::fmt` 检查，并保持通过
 - 需要读取脚本自身相关文件时，基于脚本所在位置解析路径，不依赖调用时的工作目录
-- 多个脚本共用的逻辑要抽成模块内的库，脚本直接引用库，不要为了复用一段函数而让一个脚本去启动另一个脚本
+- 多个脚本共用的逻辑优先抽成模块内的库，脚本直接引用库；同一模块 `scripts` 目录内的脚本也允许互相调用
 
 ## Shell
 
 - 首行填写 `shebang`，优先使用 `#!/bin/sh` 以兼容 POSIX sh，需要 bash 特性时才使用 `#!/bin/bash`；把可执行位 `100755` 提交到仓库，使脚本部署后可以直接执行
-- `shebang` 之后紧跟 `set -eu`
-- 用途写在顶部注释中
+- `shebang` 后填写用途注释和 `set -eu`
 - 取实际调用名使用 `$(basename "$0")`
 - 通过 `-h` / `--help` 提供用法和示例
 - 公共逻辑放在模块内的公共脚本中，通过 `.` 引入，路径基于 `$(dirname "$0")` 解析
@@ -34,7 +33,8 @@
 
 - 首行用 `#Requires -Version` 声明脚本所需的最低 PowerShell 版本，未用到更高版本特性时写 `7.0`；只在使用场景要求必须兼容旧版时（比如自举脚本）才降低；依赖模块时追加 `#Requires -Modules <Module>`
 - 使用 comment-based help（`.SYNOPSIS` / `.DESCRIPTION` / `.PARAMETER` / `.EXAMPLE`）说明用途、参数和示例，同时作为帮助信息
-- 取实际调用名使用 `$MyInvocation.MyCommand.Name`
+- comment-based help 是静态注释，无法展开 `$MyInvocation`，因此 `.EXAMPLE` 中允许直接写脚本文件名
+- 运行时代码中需要显示脚本名时使用 `$MyInvocation.MyCommand.Name`
 - 公共逻辑放在模块内的公共脚本中，通过 `. "$PSScriptRoot/..."` dot-source 引入
 - 由 PSScriptAnalyzer 进行静态检查和格式化
 
