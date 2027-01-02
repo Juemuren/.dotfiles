@@ -1,2 +1,19 @@
+# Configuration and Data Parser
+cssselect
+lxml
+markdown-it-py
 PyYAML
+tomlkit
+
+# Document Processor
+openpyxl
 python-docx
+python-pptx
+pypdf
+
+# Text Processing and Terminal Experience
+ftfy
+humanize
+pyfiglet
+pyperclip
+rich
