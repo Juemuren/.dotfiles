@@ -1,11 +1,12 @@
 #!/bin/sh
-# Find the largest files by line count in a directory.
+# Find the largest files by line count or byte size in a directory.
 
 set -eu
 
-number=${TOP_LINES_NUMBER:-10}
+number=${TOP_FILES_NUMBER:-10}
 directory=.
 extensions=
+metric=lines
 
 program=$(basename "$0")
 
@@ -13,13 +14,14 @@ usage() {
     cat << EOF
 Usage: $program [OPTIONS] [DIRECTORY]
 
-Find the largest files by line count.
+Find the largest files by line count or byte size.
 
 Arguments:
     DIRECTORY             Directory to search (default: $directory)
 
 Options:
     -e, --ext EXT         File extension, comma-separated
+    -m, --metric METRIC   Sort metric: lines or bytes (default: $metric)
     -n, --number N        Number of results (default: $number)
     -h, --help            Show this help
 
@@ -27,8 +29,8 @@ Examples:
     $program
     $program src
     $program -e ts,tsx src
-    $program -e rs -n 20 .
-    $program --ext md --number 5 docs
+    $program -m bytes -n 20 .
+    $program --metric lines --ext md --number 5 docs
 EOF
 }
 
@@ -46,6 +48,13 @@ while [ "$#" -gt 0 ]; do
                 echo "Missing number" >&2; exit 1
             }
             number=$2
+            shift 2
+            ;;
+        -m | --metric)
+            [ "$#" -ge 2 ] || {
+                echo "Missing metric" >&2; exit 1
+            }
+            metric=$2
             shift 2
             ;;
         -h | --help)
@@ -70,6 +79,15 @@ case "$number" in
         ;;
 esac
 
+case "$metric" in
+    lines) wc_option=-l ;;
+    bytes) wc_option=-c ;;
+    *)
+        echo "Invalid metric: $metric" >&2
+        exit 1
+        ;;
+esac
+
 set -- . "$directory" --type f
 
 old_ifs=$IFS
@@ -81,7 +99,7 @@ IFS=$old_ifs
 
 # `wc --total=never` is a GNU extension; drop every total line that
 # portable wc prints for each batch of multiple files.
-fd "$@" -X wc -l |
+fd "$@" -X wc "$wc_option" |
     sed '/^ *[0-9][0-9]*[[:space:]][[:space:]]*total$/d' |
     sort -nr |
     head -n "$number"
