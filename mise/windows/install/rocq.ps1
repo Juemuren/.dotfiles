@@ -14,16 +14,20 @@ rocq.ps1
 $ErrorActionPreference = 'Stop'
 
 $installPath = $env:MISE_TOOL_INSTALL_PATH
-$installers = @(Get-ChildItem -LiteralPath $installPath -File -Filter 'signed_Rocq-Platform-release-*-Windows*.exe')
+# mise places the downloaded installer under bin_path when bin_path is set, so
+# look for it anywhere below the install directory instead of only at its root.
+$installers = @(Get-ChildItem -LiteralPath $installPath -File -Recurse -Filter 'signed_Rocq-Platform-release-*-Windows*.exe')
 if ($installers.Count -ne 1) {
     throw "Expected one Rocq installer in '$installPath', found $($installers.Count)."
 }
+$installer = $installers[0].FullName
 
 # Skip the NSIS wizard resources and uninstaller data.
-& 7z x $installers[0].FullName "-o$installPath" -y '-x!$PLUGINSDIR' '-x!Uninstall.exe.nsis' | Out-Null
+& 7z x $installer "-o$installPath" -y '-x!$PLUGINSDIR' '-x!Uninstall.exe.nsis' | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "7-Zip failed to extract Rocq (exit code $LASTEXITCODE)."
 }
+Remove-Item -LiteralPath $installer -Force
 
 $root = $installPath.Replace('\', '/')
 @(
