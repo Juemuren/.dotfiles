@@ -27,6 +27,7 @@ ty = "latest"
 typos = "latest"
 uv = "latest"
 prettier = "latest"
+purescript = "latest"
 [tools."github:rocq-prover/platform"]
 version = "latest"
 asset_pattern = "signed_Rocq-Platform-release-*-Windows-x86_64.exe"
