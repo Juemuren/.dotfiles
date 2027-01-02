@@ -24,6 +24,13 @@ description: 使用 hyperfine 设计并运行可重复的命令行基准测试�
 hyperfine --help
 ```
 
+#### Shell
+
+- 普通命令和参数默认直接执行，无需指定 shell，例如 `hyperfine 'ruff check .'`
+- 命令含管道、重定向、`&&` 或变量展开时需指定 shell 执行（`-S default` 或 `--shell=<shell>`），例如 `hyperfine -S default 'fd . | wc -l'`
+- 不确定命令能否在目标 shell 下执行时，先用单次运行查看输出，例如 `hyperfine --shell sh --runs 1 --show-output 'fd . | wc -l'`
+- Windows 上 `--shell bash` 可能解析到 WSL 的 bash，可改用 Git Bash 提供的 `sh`，例如 `hyperfine --shell sh 'fd . | wc -l'`
+
 ### 热态
 
 测量热态命令耗时可通过 `--warmup` 预热文件系统缓存及可跨进程保留的应用缓存。
