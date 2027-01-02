@@ -26,6 +26,14 @@
     "**/node_modules/*/**",
     "**/*.patch"
   ],
+  "[json]": {
+    "editor.quickSuggestions": {
+      "strings": true
+    },
+    "editor.suggest.insertMode": "replace",
+    "editor.wordWrap": "on",
+    "editor.wrappingStrategy": "advanced"
+  },
   // js/ts
   "js/ts.autoClosingTags.enabled": true,
   "js/ts.suggest.autoImports": false,
