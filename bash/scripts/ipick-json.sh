@@ -9,7 +9,7 @@ usage() {
     cat << EOF
 Usage: $program MODE [OPTIONS] FILE
 
-Browse a JSON file with fzf and print the selected entry as colored JSON.
+Browse a JSON file with fzf and print the part the mode is looking for.
 
 Modes:
     value         Index by value: list scalar values
@@ -22,7 +22,8 @@ Options:
     -h, --help    Show this help
 
 Output:
-    The JSON path of the selected entry followed by the value at that path.
+    value         The dot notation path of the selected entry
+    path          The value at the selected entry
 
 Examples:
     $program value data.json
@@ -42,10 +43,13 @@ shift
 
 scalars=false
 column=1
+# The fzf placeholders are substituted as is, so use the shell-quoted columns.
+show="printf '%s' {r4} | jq ."
 case "$mode" in
     value)
         scalars=true
         column=2
+        show="printf '%s\n' {r3}"
         ;;
     path) ;;
     *)
@@ -70,20 +74,25 @@ fi
 
 file=$1
 
-# Each line is the JSON path of an entry, the JSON value at that path, and the
-# shell-quoted forms of both, tab-separated.
+# Each line is the dot notation path of an entry, the JSON value at that path,
+# and the shell-quoted forms of both, tab-separated.
 # shellcheck disable=SC2016
 JQ_GET_ENTRIES='
+    def segment:
+        if type == "number" then "[\(.)]"
+        elif test("^[A-Za-z_][A-Za-z0-9_]*$") then ".\(.)"
+        else "[\(tojson)]"
+        end;
+    def dotpath:
+        map(segment) | join("") | ltrimstr(".")
+        | if . == "" then "." else . end;
+
     (if $scalars then paths(scalars) else paths end) as $p
-        | ($p | tojson) as $path
         | (getpath($p) | tojson) as $value
+        | ($p | dotpath) as $path
         | [$path, $value, ($path | @sh), ($value | @sh)]
         | join("\t")
 '
-
-# Print the selected entry as its JSON path and the colored value at that path.
-# The fzf placeholders are substituted as is, so use the shell-quoted columns.
-SHOW="printf '%s\n\n' {r3} && printf '%s' {r4} | jq -C ."
 
 # jq on Windows writes CRLF line endings, which would end up in the last field.
 jq -r --argjson scalars "$scalars" "$JQ_GET_ENTRIES" "$file" |
@@ -91,6 +100,6 @@ jq -r --argjson scalars "$scalars" "$JQ_GET_ENTRIES" "$file" |
     fzf --with-shell 'sh -c' \
         --delimiter '\t' \
         --with-nth "$column" \
-        --bind "enter:become:$SHOW" \
-        --preview "$SHOW" \
+        --bind "enter:become:$show" \
+        --preview "$show" \
         --preview-window wrap
