@@ -1,6 +1,8 @@
 # 机器初始化设计
 
-本文只说明机器初始化的阶段划分、目标与约束，不包含具体操作。完整的操作步骤见 [README.md 的机器初始化](../README.md#机器初始化)。
+本文只说明机器初始化的阶段划分、目标与约束，不包含具体操作。
+
+> 完整的操作步骤见 [README.md#机器初始化](../README.md#机器初始化)。
 
 初始化分为四个阶段，前一阶段的产物是后一阶段的输入：
 
@@ -23,21 +25,19 @@ flowchart TD
 ```mermaid
 flowchart TD
   T0["初始依赖"]
-    --> T1["安装 scoop / brew"]
+    --> T1["安装包管理器"]
     --> T2["安装 mise / git"]
 ```
 
-### Windows
+### Windows 的自举
 
 - 依赖：`powershell` + `winget`
 - 产物：`scoop` + `git` + `mise`
-- 脚本：[seed.ps1](../seed.ps1)
 
-### Linux
+### Linux 的自举
 
-- 依赖：`curl` + `bash` + `git`
+- 依赖：`bash` + `curl` + `git`
 - 产物：`brew` + `mise`
-- 脚本：[seed.sh](../seed.sh)
 
 ## 1 安装工具
 
