@@ -43,6 +43,7 @@
     "explorer.compactFolders",
     "explorer.fileNesting.enabled",
     "explorer.fileNesting.expand",
+    "explorer.copyRelativePathSeparator",
     "scm.repositories.selectionMode",
     "files.associations",
     "chat.disableAIFeatures",
@@ -231,6 +232,7 @@
   "explorer.compactFolders": false,
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.expand": false,
+  "explorer.copyRelativePathSeparator": "/",
   // 源代码管理器
   "scm.repositories.selectionMode": "single",
   // 文件关联
