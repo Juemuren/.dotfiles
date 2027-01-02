@@ -70,7 +70,7 @@ case "$number" in
         ;;
 esac
 
-set -- "$directory" --type f
+set -- . "$directory" --type f
 
 old_ifs=$IFS
 IFS=,
@@ -79,6 +79,9 @@ for ext in $extensions; do
 done
 IFS=$old_ifs
 
-fd "$@" -X wc -l --total=never |
+# `wc --total=never` is a GNU extension; drop every total line that
+# portable wc prints for each batch of multiple files.
+fd "$@" -X wc -l |
+    sed '/^ *[0-9][0-9]*[[:space:]][[:space:]]*total$/d' |
     sort -nr |
     head -n "$number"
